@@ -1,9 +1,12 @@
 package com.launchbox.tv.data
 
 /**
- * Central wiring point for the Phase-2 stub repositories (Definition-of-Done requirement:
- * Phase 3 swaps stub→real by changing ONLY the 3 construction lines below, in
- * [com.launchbox.LaunchBoxApp.services]).
+ * Central wiring point for the app's data-layer repositories. PHASE 3 COMPLETE:
+ * the real implementations
+ * ([com.launchbox.tv.data.apps.AppsRepositoryImpl] and friends) are wired in
+ * [com.launchbox.LaunchBoxApp.services]; the Phase-2 stubs under
+ * com.launchbox.tv.data.stub are intentionally retained in-tree for regression
+ * comparison and test harnesses, but are NOT wired.
  *
  * @property apps AppsRepository backing the "All Apps" grid.
  * @property favorites FavoritesRepository backing the Favorites ribbon.

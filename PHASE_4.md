@@ -114,3 +114,59 @@ d-pad UP dismissal not exercised on-device (requires physical remote at the
 TV; mechanism is the same `OnKeyListener` verified by build against the SDK
 stub's 3-arg signature). YouTube row absent in both dumps (box has no
 youtube.tv watch history) — Phase-3 row behavior, out of Phase-4 scope.
+[CORRECTED in the 2026-12-06 evening entry below: d-pad UP IS now verified
+on-device; and the YouTube row absence has a different root cause — it is
+gated on a user-supplied API key, by design.]
+
+### 2026-12-06 (evening) — both open caveats closed; repo first-committed & pushed
+- **D-pad UP dismissal: VERIFIED on-device** (the last Phase-4 caveat).
+  With the ribbon loaded, focus moved onto a Continue card
+  (`ui5.xml` focused node: `['YouTube', 'Last opened 3 h ago', 'YouTube • Resume', '×']`),
+  then `input keyevent 19` (KEYCODE_DPAD_UP, remote simulation) with the app
+  still focused (`mCurrentFocus = …LauncherActivity` both before and after —
+  the activity did NOT exit, ruling out an accidental BACK):
+  - `ui6.xml` after UP: the YouTube card is **gone** (no `YouTube` /
+    `YouTube • Resume` text node anywhere); row retained with
+    `Peacock TV • Resume`, `LTvLauncher • Resume`, `Google Play Store • Resume`
+    (row only hides when empty, per `applyEmptyVisibility`);
+  - focus moved to the **next** card (`Peacock TV` FOCUSED) — exactly the
+    coded `dismissContinue()` → `ArrayObjectAdapter.remove` + focus-shift
+    behavior;
+  - app-state write that only that path produces:
+    `run-as com.launchbox.tv cat …/shared_prefs/launchbox_continue_dismissed.xml`
+    → `<string name="youtube|youtube">1796611855652</string>`, token format
+    matches `ContinueWatchingRepositoryImpl.token()` = `title|sourceApp`,
+    mtime at the instant of the keypress.
+  - Forensic note: an earlier UP attempt (~19:05) was contested — a human on
+    the physical remote pressed BACK at 19:05:31 (events buffer:
+    `wm_finish_activity [.., com.launchbox.tv/.ui.launcher.LauncherActivity, app-request]`
+    → `wm_set_resumed_activity [.., com.wbd.stream/.beam.BeamActivity]`), so
+    that keypress landed in Peacock and produced no app state. The 19:50
+    keypress above is the valid one.
+- **YouTube ribbon: root cause corrected — hidden BY DESIGN, not "no watch history".**
+  `ytRow` renders only when `YouTubeConfig.hasKey()` is true, i.e. a
+  **user-supplied** YouTube Data API v3 key stored in prefs
+  `launchbox_prefs / youtube_api_key` (`BUILTIN_API_KEY` is a deliberate
+  empty placeholder; `hasKey()` rejects it). The data path is blocking HTTPS
+  to `googleapis.com/youtube/v3/channels` → `playlistItems` — **not** a
+  content provider; the `android.tv.watch` provider used by the
+  Continue-Watching fallback does not exist on this non-carrier box
+  (`content query` → `Could not find provider: android.tv.watch`). No key
+  was set on the box, so `hasKey()` is false and the row is `View.GONE`
+  by design. To see the ribbon: set a Data API v3 key for the target box
+  (no key invented for this verification, by instruction).
+- **Repo state:** initial commit `59f377d` pushed to
+  `github.com/ohmrmedia/launchbox` (private; the remote was a **completely
+  empty repo** beforehand — the entire project now has version-control
+  protection). Follow-up commit in the same session: the 4 `data/stub/`
+  files' stale `TODO(phase3: …)` comments (stubs remain in-tree for
+  regression comparison; the swap to real implementations already happened
+  per `LaunchBoxApp.kt`) + the `LaunchBoxServices` KDoc rewritten to
+  Phase-3-complete facts; rebuild green — `BUILD SUCCESSFUL in 17s`;
+  `git status` shows exactly those 5 files and nothing else.
+- **Box left as found:** the test's transient state was removed
+  (`launchbox_continue_dismissed.xml` — a 30-minute ribbon-filter entry —
+  deleted; `/sdcard/ui*.xml` evidence dumps removed); `GET_USAGE_STATS`
+  never touched (still `allow`); no `pm`/install/role/stock-launcher
+  changes at any point; final window focus returned to the human's Peacock
+  session.

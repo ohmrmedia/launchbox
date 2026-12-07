@@ -11,10 +11,10 @@ import com.launchbox.tv.data.FavoritesRepository
  * Launch Box Settings). The UI sorts favorites by displayName A→Z before
  * appending the fixed tiles, per spec.
  *
- * TODO(phase3: replace with FavoritesRepositoryImpl — derive favorites from
- *  each source app's own "my list"/"favorites" API plus per-user pinned apps
- *  stored in SharedPreferences/Room; keep the same AppEntry contract so the UI
- *  never changes.)
+ * PHASE 3 COMPLETE: superseded by
+ *  [com.launchbox.tv.data.favorites.FavoritesRepositoryImpl]. This stub is
+ *  intentionally retained in-tree for regression comparison and test harnesses
+ *  — it is NOT wired (see [com.launchbox.LaunchBoxApp]).
  */
 class StubFavoritesRepository : FavoritesRepository {
 

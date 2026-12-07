@@ -15,8 +15,9 @@ import android.graphics.drawable.BitmapDrawable
  * Letters are rendered onto a diagonal two-stop gradient into a [BitmapDrawable].
  * No PNG assets, no disk I/O, no third-party image library (all forbidden in Phase 2).
  *
- * TODO(phase3: remove — real apps get their bitmaps from PackageManager and store
- *  thumbnails arrive over the network via the hand-rolled LruCache image loader.)
+ * PHASE 3: unused at runtime — real repositories take their bitmaps from
+ *  PackageManager. Intentionally retained in-tree for regression comparison
+ *  and test harnesses (see [com.launchbox.LaunchBoxApp]).
  */
 object StubIcons {
 

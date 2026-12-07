@@ -11,10 +11,10 @@ import com.launchbox.tv.data.AppsRepository
  * [BitmapDrawable]). No PackageManager, no network, no PNG assets — the spec
  * forbids bitmap assets and third-party image libs in Phase 2.
  *
- * TODO(phase3: replace with PackageManagerAppsRepository — enumerate installed
- *  launchable apps via PackageManager.queryIntentActivities(ACTION_MAIN|CATEGORY_LAUNCHER),
- *  cache real bitmaps via a hand-rolled HttpURLConnection+LruCache loader for
- *  store icons, and implement launch() with startLaunchIntent.)
+ * PHASE 3 COMPLETE: superseded by [com.launchbox.tv.data.apps.AppsRepositoryImpl]
+ *  (real PackageManager enumeration + startLaunchIntent). This stub is
+ *  intentionally retained in-tree for regression comparison and test harnesses
+ *  — it is NOT wired (see [com.launchbox.LaunchBoxApp]).
  */
 class StubAppsRepository : AppsRepository {
 
@@ -57,6 +57,7 @@ class StubAppsRepository : AppsRepository {
     override fun loadApps(): List<AppEntry> = fakeApps
 
     override fun launch(app: AppEntry) {
-        // TODO(phase3: real launch via PackageManager#getLaunchIntentForPackage + startLaunchIntent)
+        // PHASE 3: real launch lives in AppsRepositoryImpl (startLaunchIntent);
+        // this stub body is intentionally left empty.
     }
 }

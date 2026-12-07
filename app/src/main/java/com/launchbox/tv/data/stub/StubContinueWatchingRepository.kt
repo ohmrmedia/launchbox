@@ -11,10 +11,10 @@ import com.launchbox.tv.data.ContinueWatchingRepository
  * Picasso/Coil — all forbidden in Phase 2) and the UI derives the palette
  * from the item index.
  *
- * TODO(phase3: replace with ContinueWatchingRepositoryImpl — aggregate
- *  "what's next" from each source app (Netflix/Disney+/YouTube) plus
- *  locally-recorded positions; fetch real thumbnails through the hand-rolled
- *  HttpURLConnection + LruCache image loader.)
+ * PHASE 3 COMPLETE: superseded by
+ *  [com.launchbox.tv.data.continuewatching.ContinueWatchingRepositoryImpl].
+ *  This stub is intentionally retained in-tree for regression comparison and
+ *  test harnesses — it is NOT wired (see [com.launchbox.LaunchBoxApp]).
  */
 class StubContinueWatchingRepository : ContinueWatchingRepository {
 
