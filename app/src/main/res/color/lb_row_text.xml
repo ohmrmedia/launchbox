@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Inverted text/icon colors for focusable settings rows:
+     the highlighted row fills white (drawable/row_focus.xml), so its
+     content must flip to near-black to stay legible.
+     Color state lists live in res/color/ (a <selector> is not a valid
+     res/values/ entry type — aapt2 rejects it there). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true" android:color="@color/gtv_black" />
+    <item android:color="@color/gtv_white" />
+</selector>

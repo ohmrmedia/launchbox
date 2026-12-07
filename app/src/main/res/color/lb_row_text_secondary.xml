@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Secondary/info rows (YouTube status, About). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true" android:color="@color/gtv_black" />
+    <item android:color="@color/gtv_grey_500" />
+</selector>

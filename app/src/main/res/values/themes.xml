@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 4: dark TV launcher surface with white focus.
+         Un-prefixed colorPrimary/colorAccent keep AppCompat widgets on the same accent. -->
+    <style name="Theme.LaunchBox" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/lb_bg</item>
+        <item name="android:colorPrimary">@color/lb_accent</item>
+        <item name="android:colorAccent">@color/lb_accent</item>
+        <item name="colorPrimary">@color/lb_accent</item>
+        <item name="colorAccent">@color/lb_accent</item>
+        <item name="android:textColor">@color/lb_text_primary</item>
+        <item name="android:textColorPrimary">@color/lb_text_primary</item>
+        <item name="android:textColorSecondary">@color/lb_text_secondary</item>
+        <!-- Google Sans: brand default typeface (Google TV visual identity
+             guidelines — "the primary way to express the brand is through
+             use of the font, Google Sans"). Covers XML-inflated views;
+             programmatic views must call com.launchbox.brand.BrandFont.apply().
+             Both namespaces: unprefixed feeds AppCompatTextHelper
+             (AppCompatTextView inflation), prefixed feeds the framework. -->
+        <item name="android:fontFamily">@font/google_sans</item>
+        <item name="fontFamily">@font/google_sans</item>
+        <!-- Belt-and-suspenders for API 24/25: view-level default style so
+             AppCompatTextHelper always resolves the brand font. -->
+        <item name="android:textViewStyle">@style/Widget.LaunchBox.TextView</item>
+        <!-- Phase 4: hide the cursor on D-pad text entry -->
+        <item name="android:editTextColor">@color/lb_text_primary</item>
+    </style>
+
+    <style name="Widget.LaunchBox.TextView" parent="Widget.AppCompat.TextView">
+        <item name="android:fontFamily">@font/google_sans</item>
+    </style>
+</resources>

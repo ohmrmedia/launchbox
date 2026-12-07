@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Material Symbols "briefcase_meal" glyph — verbatim trace from the user-supplied
+  SVG (briefcase_meal_24dp_1F1F1F_FILL0_wght400_GRAD0_opsz24.svg):
+  24dp viewport, fill #1F1F1F. Path data is the exact outline from that file.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <path
+        android:fillColor="#1F1F1F"
+        android:pathData="M4,21q-0.82,0-1.41-0.59T2,19V8Q2,7.18 2.59,6.59T4,6H8V4Q8,3.17 8.59,2.59T10,2h4q0.83,0 1.41,0.59T16,4V6h4q0.83,0 1.41,0.59Q22,7.18 22,8V19q0,0.82-0.59,1.41T20,21H4Zm0-2H8V16q-0.65-0.15-1.07-0.69T6.5,14.08V10h1v3.77H8.25V10h1v3.77H10V10h1v4.07q0,0.7-0.42,1.24T9.5,16v3h5V16.8q-0.65-0.38-1.07-1.26T13,13.5q0-1.45 0.65-2.48T15.25,10q0.93,0 1.59,1.02T17.5,13.5q0,1.17-0.43,2.06T16,16.8V19h4V8H4V19ZM10,6h4V4H10V6ZM4,19V8V19Z" />
+</vector>

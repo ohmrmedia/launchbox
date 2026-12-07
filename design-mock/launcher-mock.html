@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Launch Box — design mock (not the app)</title>
+<style>
+/* ============ REAL design tokens from app/src/main/res/values/{colors,dimens}.xml
+   1 CSS px here = 1 dp on the 1920x1080 stage. Tweak these for a design pass. ============ */
+:root{
+  --lb-bg:#000000; --lb-surface:#111111; --lb-surface-hi:#1e1e1e;
+  --lb-border:#333333; --lb-text:#fafafa; --lb-text-2:#a0a0a8;
+  --lb-white-50:rgba(250,250,250,.5); --lb-focus:#ffffff;
+  --strip-h:72px; --strip-btn:56px; --strip-icon:40px;
+  --section-text:28px; --section-pad-start:48px; --section-pad-top:40px;
+  --grid-top-pad:40px; --grid-side-pad:24px;
+  --tile-fav-w:128px; --tile-fav-h:164px; --tile-fav-icon:116px;
+  --tile-app-w:104px; --tile-app-h:140px; --tile-app-icon:92px;
+  --cont-w:332px; --cont-card-w:320px; --cont-card-h:180px;
+  --radius-card:14px; --radius-tile:14px; --ring:2px;
+  --settings-row-min:64px; --settings-pad:16px;
+  --banner-text:18px; --row-gap:24px;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:#0a0a0a;font-family:Roboto,system-ui,-apple-system,sans-serif;color:var(--lb-text);
+     overflow:hidden;margin:0}
+#hint{width:100%;color:#555;font-size:12.5px;padding:7px 0 10px;letter-spacing:.3px}
+#fit{width:100%;overflow:hidden;position:relative}
+#stage{position:relative;width:1920px;height:1080px;background:var(--lb-bg);
+  transform-origin:top left;overflow:hidden;
+  box-shadow:0 0 0 1px #222,0 12px 48px rgba(0,0,0,.6)}
+#badge{position:absolute;top:8px;right:10px;z-index:50;font-size:13px;letter-spacing:.6px;
+  color:#ffe082;background:rgba(30,25,5,.75);border:1px solid rgba(255,224,130,.35);
+  border-radius:6px;padding:3px 9px;font-weight:600}
+/* ---------- top strip ---------- */
+.strip{height:var(--strip-h);display:flex;align-items:center;gap:24px;padding:0 48px;
+  border-bottom:1px solid #171717}
+.wordmark{font-size:22px;font-weight:700;color:var(--lb-white-50);letter-spacing:.5px}
+.strip-btn{display:flex;align-items:center;gap:12px;height:var(--strip-btn);padding:0 14px;
+  border-radius:10px;border:none;background:none;color:var(--lb-text);cursor:pointer;
+  font-size:20px;font-family:inherit}
+.strip-btn .ic{width:var(--strip-icon);height:var(--strip-icon);display:grid;place-items:center;
+  border-radius:50%;background:var(--lb-surface-hi)}
+.strip-btn .ic svg{width:26px;height:26px}
+.avatar{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;
+  background:linear-gradient(135deg,#3b4a6b,#232b3d);border:none;cursor:pointer;font-size:20px;font-weight:700}
+.spacer{flex:1}
+.clock{font-size:22px;color:var(--lb-text);font-variant-numeric:tabular-nums;letter-spacing:1px}
+/* ---------- banner ---------- */
+.banner{display:flex;align-items:center;gap:24px;height:64px;padding:0 48px;background:var(--lb-surface);
+  border-bottom:1px solid #1c1c1c}
+.banner .msg{font-size:var(--banner-text);color:var(--lb-text-2)}
+.banner .act{margin-left:auto;font-size:18px;font-weight:600;color:var(--lb-text);
+  background:var(--lb-surface-hi);border:1px solid var(--lb-border);border-radius:8px;
+  padding:10px 22px;cursor:pointer;font-family:inherit}
+/* ---------- rows ---------- */
+#rows{position:absolute;inset:var(--strip-h) 0 0 0;overflow-y:auto;scrollbar-width:none;padding-bottom:48px}
+#rows::-webkit-scrollbar{display:none}
+.section{padding:0 48px}
+.section h2{font-size:var(--section-text);font-weight:600;color:rgba(255,255,255,.9);
+  margin:var(--section-pad-top) 0 14px;line-height:1.1}
+.row{display:flex;gap:var(--row-gap);align-items:flex-end;padding-top:6px}
+/* favorites tiles */
+.tile{position:relative;width:var(--tile-fav-w);height:var(--tile-fav-h);border-radius:var(--radius-tile);
+  background:var(--lb-surface);display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;border:none;cursor:pointer;padding:8px;font-family:inherit}
+.tile .icon{width:var(--tile-fav-icon);height:var(--tile-fav-icon);border-radius:22px;
+  display:grid;place-items:center;font-size:38px;font-weight:800;color:#fff}
+.tile .name{font-size:18px;color:var(--lb-text);text-align:center;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:112px}
+/* continue / youtube cards (16:9 thumb) */
+.card{position:relative;width:var(--cont-card-w);height:var(--cont-card-h);border-radius:var(--radius-card);
+  overflow:hidden;border:none;cursor:pointer;background:#0c0c0c;text-align:left;font-family:inherit}
+.card .thumb{position:absolute;inset:0}
+.card .scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05) 35%,rgba(0,0,0,.82) 100%)}
+.card .meta{position:absolute;left:14px;right:14px;bottom:12px}
+.card .t{font-size:21px;font-weight:600;color:#fff;line-height:1.2;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .s{font-size:16px;color:#cfcfd6;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .x{position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:50%;
+  background:rgba(0,0,0,.55);color:#fff;font-size:16px;display:grid;place-items:center}
+.card .prog{position:absolute;left:0;right:0;bottom:0;height:5px;background:rgba(255,255,255,.22)}
+.card .prog i{display:block;height:100%;background:#fff}
+.card .play{position:absolute;right:14px;bottom:52px;width:44px;height:44px;border-radius:50%;
+  background:rgba(0,0,0,.45);display:grid;place-items:center}
+.card .play svg{width:20px;height:20px;fill:#fff;margin-left:3px}
+/* app grid (2 rows x 6) */
+.grid2{display:grid;grid-template-columns:repeat(6,var(--tile-app-w));gap:16px var(--row-gap)}
+.app{position:relative;width:var(--tile-app-w);height:var(--tile-app-h);border-radius:var(--radius-tile);
+  background:var(--lb-surface);display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:8px;border:none;cursor:pointer;font-family:inherit;padding:6px}
+.app .icon{width:var(--tile-app-icon);height:var(--tile-app-icon);border-radius:18px;
+  display:grid;place-items:center;font-size:30px;font-weight:800;color:#fff}
+.app .name{font-size:16px;color:var(--lb-text);max-width:96px;text-align:center;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* ---------- focus model (mirrors D-pad ring: 2dp white ring + lift) ---------- */
+.focusable{outline:none}
+.focusable:hover{filter:brightness(1.18)}
+.focused{box-shadow:0 0 0 var(--ring) var(--lb-focus),0 6px 28px rgba(255,255,255,.12) !important;
+  filter:brightness(1.25) !important;transform:scale(1.03)}
+.tile.focused,.card.focused,.app.focused{transform:scale(1.04)}
+/* ---------- settings view ---------- */
+#settings{position:absolute;inset:0;background:rgba(0,0,0,.9);z-index:40;
+  display:none;align-items:center;justify-content:center}
+#settings.open{display:flex}
+.panel{width:560px;max-height:820px;overflow-y:auto;background:var(--lb-surface);
+  border:1px solid var(--lb-border);border-radius:20px;padding:32px}
+.panel h1{font-size:28px;font-weight:600;margin-bottom:24px}
+.srow{min-height:var(--settings-row-min);padding:14px var(--settings-pad);border-radius:10px;
+  display:flex;flex-direction:column;justify-content:center;gap:2px}
+.srow .l{font-size:20px;color:var(--lb-text)}
+.srow .v{font-size:16px;color:var(--lb-text-2)}
+.srow.focusable{cursor:pointer}
+.srow .actline{font-size:16px;font-weight:600;color:#fff;margin-top:6px}
+.pfoot{margin-top:24px;font-size:15px;color:var(--lb-text-2)}
+/* ---------- toast ---------- */
+#toast{position:absolute;left:50%;bottom:34px;transform:translateX(-50%) translateY(20px);
+  background:var(--lb-surface-hi);border:1px solid var(--lb-border);border-radius:10px;
+  padding:12px 26px;font-size:18px;color:var(--lb-text);opacity:0;transition:.18s;z-index:60;
+  pointer-events:none;max-width:1200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div id="hint">DESIGN MOCK &mdash; Arrows = d-pad &middot; Enter = select &middot; Esc = back &middot; 1&nbsp;px&nbsp;=&nbsp;1&nbsp;dp on the 1920&times;1080 stage &middot; sample data unless noted</div>
+<div id="fit"><div id="stage">
+  <div id="badge">MOCK &middot; not the running app</div>
+
+  <!-- top strip (real ids: wordmark, btn_gemini, btn_user, clock) -->
+  <div class="strip">
+    <div class="wordmark">Launch Box</div>
+    <button class="strip-btn focusable" data-act="intentResolver.openGemini() (gemini candidates ladder)">
+      <span class="ic"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 2 9.5 9.5 2 12l7.5 2.5L12 22l2.5-7.5L22 12l-7.5-2.5z"/></svg></span>Gemini</button>
+    <div class="spacer"></div>
+    <button class="avatar focusable" data-act="user menu: Home status &middot; Make home / Revert &middot; Settings">TV</button>
+    <div class="clock" id="clk"></div>
+  </div>
+
+  <!-- home banner (live when not home) -->
+  <div class="banner">
+    <span class="msg">Launch Box is not the current home screen</span>
+    <button class="act focusable" data-act="homeSwitcher.setHomeToLaunchBox() (RoleManager &rarr; Settings &rarr; HOME chooser)">Make it home</button>
+  </div>
+
+  <div id="rows"><div id="rowsIn">
+    <div class="section">
+      <h2>Favorites</h2>
+      <div class="row" id="favRow"></div>
+    </div>
+    <div class="section">
+      <h2>Continue Watching</h2>
+      <div class="row" id="contRow"></div>
+    </div>
+    <div class="section">
+      <h2>YouTube — recently uploaded</h2>
+      <div class="row" id="ytRow"></div>
+    </div>
+    <div class="section">
+      <h2>All Apps</h2>
+      <div class="grid2" id="appGrid"></div>
+    </div>
+  </div></div>
+
+  <!-- settings view (mirrors SettingsActivity rows) -->
+  <div id="settings">
+    <div class="panel">
+      <h1>Launch Box Settings</h1>
+      <div class="srow focusable" data-act="homeSwitcher.setHomeToLaunchBox()">
+        <span class="l">Home screen</span><span class="v">Launch Box (current home)</span></div>
+      <div class="srow focusable" data-act="homeSwitcher.revertToGoogle()">
+        <span class="l">Revert home</span><span class="v">Restore Google TV default</span></div>
+      <div class="srow focusable" data-act="favorites: long-press a tile on home to edit order (seam: favoritesRepository)">
+        <span class="l">Favorites</span><span class="v">Ordered &middot; max 6 shown in ribbon</span></div>
+      <div class="srow focusable" data-act="youtube ribbon: status">
+        <span class="l">YouTube ribbon</span><span class="v">status: no key on this device &middot; ribbon hidden on home</span></div>
+      <div class="srow focusable" data-act="toast(stub_launch) - stub set is intentionally unwired">
+        <span class="l">About</span><span class="v">Phase-3 build &middot; 4 features green &middot; 1 stub (phase-3)</span></div>
+      <div class="pfoot">Esc / Back to close &middot; rows are 64dp min height, label 20sp, sub 16sp (real dims)</div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+</div></div>
+
+<script>
+/* ================= sample content (design surface) ================= */
+const FAVS=[['Netflix','#e50914'],['YouTube','#ff0000'],['Disney+','#113acc'],['Hulu','#1ce783'],['Max','#52a7e9'],['Peacock','#e20074']];
+const CONT=[ // first item = REAL seed from ContinueWatchingRepositoryImpl
+ ['The Long Season: S2 E4 — “Cold Run”','Netflix • 12 min left', 71, '#1E88E5→#0D47A1'],
+ ['Solaris: E3 — “Red Tide”','Prime • 8 min left', 35, '#8E24AA→#4A148C'],
+ ['Heist Files: E7 — “The Vault”','Netflix • 22 min left', 58, '#E65100→#BF360C'],
+];
+const YT=[ // sample cards; real ones load via YouTubeRepository.loadVideos()
+ ['Building an Android TV launcher in Kotlin','launchbox dev', '#37474f→#10202a'],
+ ['Google TV: 5 power features','tv tips', '#c62828→#5d1010'],
+ ['D-pad UX, deep dive','UI craft', '#2e7d32→#0f3d14'],
+ ['Android TV vs Google TV','the tv guy', '#6a1b9a→#2d0a47'],
+];
+const APPS=['Android TV','CapCut','Disney+','ESPN','Hulu','Max','Netflix','Peacock','Prime Video','Spotify','Twitch','YouTube'];
+const APP_COLS=['#212121','#111827','#113acc','#312e2b','#1ce783','#0f1b2a','#e50914','#e20074','#0b3d91','#1db954','#6441a5','#ff0000'];
+
+function el(t,c,h){const e=document.createElement(t);if(c)e.className=c;e.innerHTML=h||'';return e;}
+function grad(g){const[a,b]=g.split('→');return `linear-gradient(135deg,${a},${b})`;}
+
+const favRow=document.getElementById('favRow');
+FAVS.forEach(([n,col])=>{
+  const b=el('button','tile focusable',
+    `<span class="icon" style="background:${grad(col+'→'+col)};opacity:.88">${n[0]}</span><span class="name">${n}</span>`);
+  b.dataset.act=`launchSafe → ${n} (resolve by name, toast on dead target)`;favRow.appendChild(b);
+});
+[['Play Store','🛍','#3ddc84'],['Settings','⚙','#90a4ae']].forEach(([n,ic,c])=>{
+  const b=el('button','tile focusable',
+    `<span class="icon" style="background:${grad(c+'→#141414')};font-size:44px">${ic}</span><span class="name">${n}</span>`);
+  b.dataset.act = n==='Play Store'
+    ? 'openPlayStore() ladder: market:// → https://play.google.com/store → details'
+    : 'openSettings() — opens settings view below';
+  if(n==='Settings') b.dataset.openSettings='1';
+  favRow.appendChild(b);
+});
+
+const contRow=document.getElementById('contRow');
+CONT.forEach(([t,s,p,g])=>{
+  const c=el('button','card focusable',
+    `<span class="thumb" style="background:${grad(g)}"></span><span class="scrim"></span>
+     <span class="x">✕</span>
+     <span class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
+     <span class="meta"><span class="t" style="display:block">${t}</span><span class="s" style="display:block">${s}</span></span>
+     <span class="prog"><i style="width:${p}%"></i></span>`);
+  c.dataset.act=`launchSafe → ${t.split('—')[0].trim()} • toast_continue_removed on ✕`;contRow.appendChild(c);
+});
+
+const ytRow=document.getElementById('ytRow');
+YT.forEach(([t,ch,g])=>{
+  const c=el('button','card focusable',
+    `<span class="thumb" style="background:${grad(g)}"></span><span class="scrim"></span>
+     <span class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
+     <span class="meta"><span class="t" style="display:block">${t}</span><span class="s" style="display:block">${ch}</span></span>`);
+  c.dataset.act=`intentResolver.openUri("https://www.youtube.com/watch?v=&lt;id&gt;")`;ytRow.appendChild(c);
+});
+
+const appGrid=document.getElementById('appGrid');
+APPS.forEach((n,i)=>{
+  const b=el('button','app focusable',
+    `<span class="icon" style="background:${grad(APP_COLS[i]+'→#101418')};color:rgba(255,255,255,.95)">${n[0]}</span><span class="name">${n}</span>`);
+  b.dataset.act=`launchSafe → ${n}`;appGrid.appendChild(b);
+});
+
+/* ================= stage scaling (fit frame width, keep 1px=1dp ratio) ================= */
+const stage=document.getElementById('stage');
+function fit(){const w=document.body.clientWidth;const s=w/1920;stage.style.transform=`scale(${s})`;
+  document.getElementById('fit').style.height=(1080*s)+'px';}
+fit();addEventListener('resize',fit);
+
+/* ================= toast ================= */
+let tt;const toast=document.getElementById('toast');
+function ping(msg){toast.textContent='seam ▸ '+msg;toast.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>toast.classList.remove('show'),2400);}
+
+/* ================= row-based d-pad focus (row-major, like leanback traversal) ================= */
+const focusables=[...document.querySelectorAll('.focusable')];
+// group focusables by their visual row (strip items are single rows each)
+const rowGroups=[];
+for(const e of focusables){
+  const node=e.parentElement.closest('.row,.grid2')||e;
+  let g=rowGroups.find(g=>g.node===node);
+  if(!g){g={node,items:[]};rowGroups.push(g);}
+  g.items.push(e);
+}
+// app grid is 2 rows x 6 on the real screen: split that group for up/down jumps
+{const split=[];for(const g of rowGroups){
+  if(g.node && g.node.classList && g.node.classList.contains('grid2')){
+    for(let k=0;k<g.items.length;k+=6)split.push({node:g.node,items:g.items.slice(k,k+6)});}
+  else split.push(g);}
+  rowGroups.length=0;Array.prototype.push.apply(rowGroups,split);}
+
+let cur=null;
+function setFocus(e){document.querySelectorAll('.focused').forEach(x=>x.classList.remove('focused'));
+  e.classList.add('focused');cur=e;
+  e.parentElement.closest('.row,.grid2')?.scrollIntoView?.({block:'nearest'});}
+function rowIdx(e){return rowGroups.findIndex(g=>g.items.includes(e));}
+function act(e){
+  if(e.dataset.openSettings){document.getElementById('settings').classList.add('open');
+    const p=document.querySelector('#settings .srow.focusable');setTimeout(()=>setFocus(p),30);return;}
+  ping(e.dataset.act||'select');
+}
+function navigate(d){
+  if(!cur){setFocus(focusables[0]);return;}
+  const r=rowGroups[rowIdx(cur)], i=r.items.indexOf(cur);
+  if(d==='l') setFocus(r.items[(i-1+r.items.length)%r.items.length]);
+  else if(d==='r') setFocus(r.items[(i+1)%r.items.length]);
+  else{
+    const target=rowIdx(cur)+(d==='u'?-1:1);
+    if(target<0||target>=rowGroups.length)return;
+    const n=rowGroups[target].items;
+    setFocus(n[Math.min(i,n.length-1)]);
+  }
+}
+document.addEventListener('keydown',ev=>{
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','Enter','Escape','Backspace'].includes(ev.key))ev.preventDefault();
+  if(ev.key==='ArrowLeft')navigate('l');else if(ev.key==='ArrowRight')navigate('r');
+  else if(ev.key==='ArrowUp')navigate('u');else if(ev.key==='ArrowDown')navigate('d');
+  else if(ev.key===' '||ev.key==='Enter')cur&&act(cur);
+  else if(ev.key==='Escape'||ev.key==='Backspace'){
+    const st=document.getElementById('settings');
+    if(st.classList.contains('open')){st.classList.remove('open');
+      setTimeout(()=>setFocus(document.querySelector('[data-open-settings]')),30);}
+    else toast.classList.remove('show');
+  }
+});
+document.querySelectorAll('.focusable').forEach(e=>{
+  e.addEventListener('mouseenter',()=>setFocus(e));
+  e.addEventListener('click',()=>setFocus(e));e.addEventListener('dblclick',()=>act(e));
+});
+/* clock */
+const clk=document.getElementById('clk');
+(function tick(){const n=new Date();clk.textContent=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');
+  setTimeout(tick,5000);})();
+setFocus(favRow.firstElementChild);
+</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Launch Box launch/fav icon (android:icon) and splash thumbnail: the user-supplied
+  briefcase_meal glyph (source: Downloads/briefcase_meal_24dp_1F1F1F_*.svg,
+  vectorized at ic_briefcase_meal.xml) centered on the brand blue tile.
+  108dp canvas; glyph scaled from its 24vp source to a centered 60dp.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Rounded square background (brand tile, unchanged) -->
+    <path
+        android:fillColor="@color/gtv_blue_500"
+        android:pathData="M22,10 H86 A12,12 0 0 1 98,22 V86 A12,12 0 0 1 86,98 H22 A12,12 0 0 1 10,86 V22 A12,12 0 0 1 22,10 Z" />
+
+    <!-- briefcase_meal glyph, white for contrast on TV dark surfaces -->
+    <group
+        android:scaleX="2.5"
+        android:scaleY="2.5"
+        android:translateX="24"
+        android:translateY="24">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M4,21q-0.82,0-1.41-0.59T2,19V8Q2,7.18 2.59,6.59T4,6H8V4Q8,3.17 8.59,2.59T10,2h4q0.83,0 1.41,0.59T16,4V6h4q0.83,0 1.41,0.59Q22,7.18 22,8V19q0,0.82-0.59,1.41T20,21H4Zm0-2H8V16q-0.65-0.15-1.07-0.69T6.5,14.08V10h1v3.77H8.25V10h1v3.77H10V10h1v4.07q0,0.7-0.42,1.24T9.5,16v3h5V16.8q-0.65-0.38-1.07-1.26T13,13.5q0-1.45 0.65-2.48T15.25,10q0.93,0 1.59,1.02T17.5,13.5q0,1.17-0.43,2.06T16,16.8V19h4V8H4V19ZM10,6h4V4H10V6ZM4,19V8V19Z" />
+    </group>
+</vector>

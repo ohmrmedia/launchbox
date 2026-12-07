@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Back-arrow icon: white by default, black on the white focus fill. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true" android:color="@color/gtv_black" />
+    <item android:color="@color/gtv_white" />
+</selector>

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Launch Box</string>
+
+    <!-- rows / sections -->
+    <string name="section_favorites">Favorites</string>
+    <string name="section_continue">Continue Watching</string>
+    <!-- Phase-4 setup card (shown when Usage Access is not yet granted) -->
+    <string name="cont_setup_title">Enable “Continue Watching”</string>
+    <string name="cont_setup_subtitle">Recently used apps appear here</string>
+    <string name="cont_setup_source">One-time system permission</string>
+    <string name="cont_setup_resume">Tap to grant</string>
+    <string name="section_youtube">YouTube — recently uploaded</string>
+    <string name="section_all_apps">All Apps</string>
+
+    <!-- top strip -->
+    <string name="strip_gemini">Gemini</string>
+    <string name="strip_google_user">Google account</string>
+    <string name="strip_clock_hint">Clock</string>
+
+    <!-- fixed special tiles (appended by the UI, not by the apps repo) -->
+    <string name="tile_play_store">Play Store</string>
+    <string name="tile_settings">Launch Box Settings</string>
+
+    <!-- onboarding -->
+    <string name="onboarding_headline">Make Launch Box your home screen?</string>
+    <string name="onboarding_body">Launch Box becomes the first screen when the box boots. You can always switch back from Settings.</string>
+    <string name="onboarding_yes">Use Launch Box</string>
+    <string name="onboarding_no">Not now</string>
+    <string name="toast_home_request_sent">Follow the system prompt to confirm.</string>
+    <string name="toast_home_pick">Pick Launch Box as Home in the system screen</string>
+    <string name="toast_home_manual">Open Settings → Home app and pick Launch Box</string>
+
+    <!-- banner -->
+    <string name="banner_not_home">Launch Box is not the current home screen</string>
+    <string name="banner_fix">Make it home</string>
+
+    <!-- toasts -->
+    <string name="toast_stub_launch">Launching stub app %1$s</string>
+    <string name="toast_gemini_missing">Gemini not installed — opening Play Store</string>
+    <string name="toast_gtv_missing">Google TV launcher not found on this device</string>
+    <string name="toast_open_failed">Could not open %1$s</string>
+    <string name="toast_home_pick_gtv">Pick Google TV as your home app on the system screen</string>
+    <string name="toast_home_manual_gtv">Open Settings, Home app, then select Google TV</string>
+    <string name="menu_google_tv">Google TV</string>
+    <string name="toast_fav_added">Pinned to favorites</string>
+    <string name="toast_fav_removed">Removed from favorites</string>
+    <string name="toast_continue_removed">Removed from Continue Watching</string>
+    <string name="toast_youtube_unavailable">YouTube ribbon unavailable — check your API key</string>
+    <string name="toast_no_launch_target">This item has no launch target on this device</string>
+
+    <!-- settings screen -->
+    <string name="settings_title">Launch Box Settings</string>
+    <string name="settings_back">Back</string>
+    <string name="settings_home_current">Home screen — current: %1$s</string>
+    <string name="settings_home_value_lb">Launch Box</string>
+    <string name="settings_home_value_gtv">Google TV</string>
+    <string name="settings_home_value_unknown">Unknown</string>
+    <string name="settings_make_home">Make Launch Box the home screen</string>
+    <string name="settings_revert">Revert to Google TV</string>
+    <string name="settings_launch_system">Open Google Settings</string>
+    <string name="toast_system_settings_unavailable">Couldn\'t open system settings on this device</string>
+    <string name="settings_youtube">YouTube ribbon — recently uploaded</string>
+    <string name="settings_youtube_status">YouTube ribbon — %1$s</string>
+    <string name="settings_state_on">on</string>
+    <string name="settings_state_off">off</string>
+    <string name="settings_state_nokey">on (no API key — add launchbox_prefs/youtube_api_key)</string>
+    <string name="settings_about">About — Launch Box v0.1.0 • build 1 • com.launchbox.tv</string>
+</resources>

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-feature
+        android:name="android.software.leanback"
+        android:required="true" />
+
+    <!-- Android 11+ package visibility: expose every app that has a launchable
+         activity (LAUNCHER category) plus every home app, for
+         getInstalledApplications / getLaunchIntentForPackage /
+         queryIntentActivities — minimal scope, no QUERY_ALL_PACKAGES. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <!-- System Settings app: opened by our in-app "Open Google Settings" row.
+             Declared explicitly — targetSdk 34 package visibility would hide it
+             otherwise. Both known TV-settings package names covered:
+             com.android.tv.settings on ONN/Droidlogic hardware (verified on
+             JUSA2637002565 via `pm list packages`), com.google.android.tv.settings
+             on stock Google TV builds, plus the framework action for safety. -->
+        <package android:name="com.android.tv.settings" />
+        <package android:name="com.google.android.tv.settings" />
+        <intent>
+            <action android:name="android.settings.SETTINGS" />
+        </intent>
+    </queries>
+
+    <application
+        android:name="com.launchbox.LaunchBoxApp"
+        android:allowBackup="false"
+        android:icon="@drawable/launcher_logo"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.LaunchBox">
+
+        <!-- NOTE: the spec's manifest listed android:leanback="true" on this activity, but
+             that attr does not exist in the framework (not in android-34 attrs.xml /
+             attrs_manifest.xml), so aapt2 hard-errors on it. Leanback is declared the
+             supported way instead: uses-feature android.software.leanback + the
+             androidx.leanback library on the classpath. -->
+        <activity
+            android:name=".ui.launcher.LauncherActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@style/Theme.LaunchBox">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- internal settings pane (Phase 2): not exported, app theme -->
+        <activity
+            android:name=".ui.settings.SettingsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.LaunchBox" />
+    </application>
+</manifest>

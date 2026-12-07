@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SettingsActivity layout (Phase 2): black leanback-style pane, title row
+     with Back button, focusable rows, YouTube status info row, About footer. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/settings_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/lb_bg"
+    android:orientation="vertical"
+    android:paddingStart="48dp"
+    android:paddingTop="24dp"
+    android:paddingEnd="48dp"
+    android:paddingBottom="24dp">
+
+    <!-- header: Back + title -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/settings_back"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:background="@drawable/settings_row_bg"
+            android:clickable="true"
+            android:contentDescription="@string/settings_back"
+            android:focusable="true"
+            android:padding="12dp"
+            android:src="@drawable/icon_back" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="20dp"
+            android:layout_weight="1"
+            android:singleLine="true"
+            android:text="@string/settings_title"
+            android:textColor="@color/lb_text_primary"
+            android:textSize="@dimen/settings_header"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="16dp"
+        android:layout_marginBottom="12dp"
+        android:background="@color/lb_border" />
+
+    <!-- current home status (info row) -->
+    <TextView
+        android:id="@+id/settings_row_home_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/settings_row_bg"
+        android:focusable="true"
+        android:minHeight="@dimen/settings_row_min"
+        android:gravity="center_vertical"
+        android:padding="@dimen/settings_pad"
+        android:singleLine="true"
+        android:textColor="@color/lb_row_text"
+        android:textSize="@dimen/settings_label" />
+
+    <!-- make Launch Box the home -->
+    <TextView
+        android:id="@+id/settings_row_make_home"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/settings_row_bg"
+        android:clickable="true"
+        android:focusable="true"
+        android:minHeight="@dimen/settings_row_min"
+        android:gravity="center_vertical"
+        android:padding="@dimen/settings_pad"
+        android:text="@string/settings_make_home"
+        android:textColor="@color/lb_row_text"
+        android:textSize="@dimen/settings_label" />
+
+    <!-- revert to Google TV -->
+    <TextView
+        android:id="@+id/settings_row_revert"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/settings_row_bg"
+        android:clickable="true"
+        android:focusable="true"
+        android:minHeight="@dimen/settings_row_min"
+        android:gravity="center_vertical"
+        android:padding="@dimen/settings_pad"
+        android:text="@string/settings_revert"
+        android:textColor="@color/lb_row_text"
+        android:textSize="@dimen/settings_label" />
+
+    <!-- open the stock Google TV system settings app: permanent in-app escape hatch
+         (Wi-Fi, accounts, developer options) — reachable even when Launch Box is home -->
+    <TextView
+        android:id="@+id/settings_row_system"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="16dp"
+        android:background="@drawable/settings_row_bg"
+        android:clickable="true"
+        android:focusable="true"
+        android:minHeight="@dimen/settings_row_min"
+        android:gravity="center_vertical"
+        android:padding="@dimen/settings_pad"
+        android:text="@string/settings_launch_system"
+        android:textColor="@color/lb_row_text"
+        android:textSize="@dimen/settings_label" />
+
+    <!-- YouTube ribbon status (info row; text set by SettingsActivity.refreshYouTube) -->
+    <TextView
+        android:id="@+id/settings_row_youtube"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/settings_row_bg"
+        android:clickable="false"
+        android:focusable="false"
+        android:minHeight="@dimen/settings_row_min"
+        android:gravity="center_vertical"
+        android:padding="@dimen/settings_pad"
+        android:text="@string/settings_youtube"
+        android:textColor="@color/lb_row_text_secondary"
+        android:textSize="@dimen/settings_label" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="12dp"
+        android:background="@color/lb_border" />
+
+    <!-- about -->
+    <TextView
+        android:id="@+id/settings_row_about"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/settings_row_bg"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:padding="@dimen/settings_pad"
+        android:text="@string/settings_about"
+        android:textColor="@color/lb_row_text_secondary"
+        android:textSize="@dimen/settings_sub" />
+
+    <Space
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+</LinearLayout>

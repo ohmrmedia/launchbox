@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Google Sans font family (Google TV brand guidelines, partnermarketinghub).
+    Regular 400 + Bold 700. Static TrueType instances; SIL OFL — see
+    res/raw/ofl_googlesans.txt (license MUST ship with the font).
+
+    minSdk 24: no android:fontWeight (requires API 26) — the appcompat
+    (res-auto) attrs carry the weights and are back-ported by appcompat.
+    xmlns:app must be res-auto (the appcompat font attrs), not tools.
+-->
+<font-family xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <font
+        android:font="@font/google_sans_regular"
+        android:fontStyle="normal"
+        app:font="@font/google_sans_regular"
+        app:fontStyle="normal"
+        app:fontWeight="400" />
+
+    <font
+        android:font="@font/google_sans_bold"
+        android:fontStyle="normal"
+        app:font="@font/google_sans_bold"
+        app:fontStyle="normal"
+        app:fontWeight="700" />
+
+</font-family>

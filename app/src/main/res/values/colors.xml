@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Launch Box palette — conforms to the official Google TV brand palette
+    (partnermarketinghub.withgoogle.com → Google TV → Color palette).
+    Guidelines: "The colors must not be altered from what is provided in the
+    provided assets." Only the 8 official values below are used; the lb_*
+    semantic tokens are 1:1 aliases (or alpha-tints of white/black, the
+    palette's neutrals) for existing references.
+-->
+<resources>
+
+    <!-- Google TV official palette — do not alter -->
+    <color name="gtv_red_500">#FFEA4335</color>
+    <color name="gtv_blue_500">#FF4285F4</color>
+    <color name="gtv_yellow_500">#FFFBBC05</color>
+    <color name="gtv_green_500">#FF34A853</color>
+    <color name="gtv_black">#FF000000</color>
+    <color name="gtv_grey_700">#FF5F6368</color>
+    <color name="gtv_grey_500">#FF9AA0A6</color>
+    <color name="gtv_white">#FFFFFFFF</color>
+
+    <!-- Semantic surface/text tokens (existing references, now palette-only) -->
+    <color name="lb_bg">@color/gtv_black</color>
+    <color name="lb_surface">@color/gtv_black</color>
+    <color name="lb_surface_hi">@color/gtv_black</color>
+    <color name="lb_border">@color/gtv_grey_700</color>
+    <color name="lb_text_primary">@color/gtv_white</color>
+    <color name="lb_text_secondary">@color/gtv_grey_500</color>
+    <!-- alpha-tinted white (neutral tint of the palette's white on black) -->
+    <color name="lb_wordmark">#80FFFFFF</color>
+    <color name="lb_ghost_stroke">@color/gtv_grey_700</color>
+    <color name="lb_focus_ring">@color/gtv_white</color>
+    <color name="lb_accent">@color/gtv_white</color>
+    <color name="lb_white_50">#80FFFFFF</color>
+    <color name="lb_white_60">#99FFFFFF</color>
+    <color name="lb_white_70">#B3FFFFFF</color>
+    <color name="lb_white_disabled">#66FFFFFF</color>
+
+</resources>
