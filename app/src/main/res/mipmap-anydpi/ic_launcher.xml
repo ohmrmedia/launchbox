@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Base (unversioned) "anydpi" fallback so @mipmap/ic_launcher resolves on
+    minSdk 24-25, where adaptive icons are unavailable. Reuses the complete
+    launcher_logo mark. API 26+ prefers the more specific mipmap-anydpi-v26.
+-->
+<layer-list xmlns:android="http://schemas.android.com/android/apk/res/android">
+    <item android:drawable="@drawable/launcher_logo" />
+</layer-list>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Selected" card: same surface as the page with a 2dp white outline, so a
+     non-focused but active choice reads as chosen (Google TV selection ring). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/gtv_black" />
+    <stroke android:width="2dp" android:color="@color/gtv_white" />
+    <corners android:radius="12dp" />
+</shape>

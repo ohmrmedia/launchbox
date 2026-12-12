@@ -18,21 +18,25 @@ import com.launchbox.tv.data.home.GOOGLE_TV_PACKAGE
  * with a short Toast — the launcher UI must never crash on a resolver miss.
  *
  * Assumptions (Phase 4 verifies on-device):
- *  - Gemini resolution tries [GEMINI_CANDIDATES] in this exact order, then
- *    falls back to Play Store per interface contract.
+ *  - Gemini resolution FIRST targets the on-box Gemini: Google TV builds ship
+ *    Gemini inside the system launcher [GOOGLE_TV_PACKAGE] (launcherx),
+ *    opened via its https://tv.google.com/gemini/chat deep link / chat
+ *    component — verified 2026-12-07 on JUSA2637002565. Only then does it
+ *    try the standalone [GEMINI_CANDIDATES], then fall back to Play Store.
  *  - Google TV launcher package is [GOOGLE_TV_PACKAGE] (from data.home).
  */
 class IntentResolverImpl(private val context: Context) : IntentResolver {
 
     /** Phase-3: presence check so the launcher can guard the Gemini menu item. */
     override fun isGeminiInstalled(): Boolean =
-        GEMINI_CANDIDATES.any { candidate ->
-            try {
-                context.packageManager.getLaunchIntentForPackage(candidate) != null
-            } catch (e: Exception) {
-                false
+        onBoxGeminiPresent() ||
+            GEMINI_CANDIDATES.any { candidate ->
+                try {
+                    context.packageManager.getLaunchIntentForPackage(candidate) != null
+                } catch (e: Exception) {
+                    false
+                }
             }
-        }
 
     /** Phase-3: Continue-watching / video deep links; chain must end at Play Store. */
     override fun openUri(uri: String): Boolean {
@@ -59,6 +63,12 @@ class IntentResolverImpl(private val context: Context) : IntentResolver {
     }
 
     override fun openGemini() {
+        // 1) On-box Gemini (the installed instance): Google TV/Android TV
+        //    builds carry Gemini inside the system launcher, not as an app.
+        if (openOnBoxGemini()) {
+            return
+        }
+        // 2) Standalone Gemini apps (other form factors / older installs).
         for (candidate in GEMINI_CANDIDATES) {
             try {
                 val launch = context.packageManager.getLaunchIntentForPackage(candidate)
@@ -77,6 +87,63 @@ class IntentResolverImpl(private val context: Context) : IntentResolver {
         // No candidate installed — contract: toast + Play Store fallback.
         toast(R.string.toast_gemini_missing)
         openPlayStore()
+    }
+
+    private fun openOnBoxGemini(): Boolean {
+        // Ladder: official deep link (stable, filter-backed entry — the one
+        // verified on-device) → direct chat component (works even if the URL
+        // filter is ever gated). Either hit = success.
+        if (resolves(geminiTvDeepLinkIntent()) && startOnBoxIntent(geminiTvDeepLinkIntent())) {
+            return true
+        }
+        if (geminiComponentPresent() && startOnBoxIntent(geminiTvComponentIntent())) {
+            return true
+        }
+        Log.d(TAG, "No on-box Gemini available")
+        return false
+    }
+
+    private fun geminiTvDeepLinkIntent(): Intent =
+        Intent(Intent.ACTION_VIEW, Uri.parse(GEMINI_TV_DEEPLINK)).setPackage(GOOGLE_TV_PACKAGE)
+
+    private fun geminiTvComponentIntent(): Intent =
+        Intent().setClassName(GOOGLE_TV_PACKAGE, GEMINI_CHAT_ACTIVITY)
+
+    private fun onBoxGeminiPresent(): Boolean =
+        resolves(geminiTvDeepLinkIntent()) || geminiComponentPresent()
+
+    /** Chat component present in the launcher package (NameNotFoundException if absent). */
+    private fun geminiComponentPresent(): Boolean = try {
+        // getActivityInfo throws when the component is missing; it never returns null.
+        context.packageManager.getActivityInfo(
+            android.content.ComponentName(GOOGLE_TV_PACKAGE, GEMINI_CHAT_ACTIVITY), 0
+        )
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    /** resolveActivity guard so a non-resolving intent never throws. */
+    private fun resolves(intent: Intent): Boolean = try {
+        context.packageManager.resolveActivity(intent, 0) != null
+    } catch (e: Exception) {
+        false
+    }
+
+    /** Fully guarded startActivity for an on-box Gemini intent. */
+    private fun startOnBoxIntent(intent: Intent): Boolean = try {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+        true
+    } catch (e: ActivityNotFoundException) {
+        Log.d(TAG, "Gemini on-box intent failed to launch", e)
+        false
+    } catch (e: SecurityException) {
+        Log.w(TAG, "SecurityException launching on-box Gemini intent", e)
+        false
+    } catch (e: Exception) {
+        Log.w(TAG, "Unexpected error launching on-box Gemini intent", e)
+        false
     }
 
     override fun openPlayStore(): Boolean {
@@ -168,7 +235,15 @@ class IntentResolverImpl(private val context: Context) : IntentResolver {
     companion object {
         private const val TAG = "IntentResolver"
 
-        /** Gemini app package candidates, tried in order (assumed order, Phase 4 verifies). */
+        /**
+         * On-box Gemini (Google TV builds): Gemini ships INSIDE the system
+         * launcher; these target that installed instance (verified 2026-12-07).
+         */
+        private const val GEMINI_TV_DEEPLINK = "https://tv.google.com/gemini/chat"
+        private const val GEMINI_CHAT_ACTIVITY =
+            "com.google.android.apps.tv.launcherx.gemini.chat.ChatActivity"
+
+        /** Standalone Gemini app packages, tried after the on-box instance. */
         val GEMINI_CANDIDATES = listOf(
             "com.google.android.apps.gemini",
             "com.google.android.apps.googleassistant"

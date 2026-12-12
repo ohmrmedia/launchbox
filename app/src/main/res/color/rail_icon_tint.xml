@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rail icon tint: a focused rail card fills white (drawable/row_focus.xml),
+     so the glyph must flip to near-black to stay legible; elsewhere it is
+     white. Mirrors color/lb_row_text.xml for the labels. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true" android:color="@color/gtv_black" />
+    <item android:color="@color/gtv_white" />
+</selector>

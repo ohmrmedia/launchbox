@@ -19,24 +19,36 @@
     <dimen name="tile_fav_h">164dp</dimen>
     <!-- app grid tiles -->
     <dimen name="tile_app_icon">92dp</dimen>
-    <dimen name="tile_app_w">104dp</dimen>
+    <!-- 6 columns at the 960dp box width. Leanback's Grid lays out as many
+         tiles as fit its horizontal budget. VERIFIED ON-BOX today: budget =
+         960 - 2*24 (grid_side_pad) = 912dp; pitch 156dp gave only 5/row.
+         New pitch = tile_app_w + tile_gutter = 124 + 24 = 148dp:
+         6 cols span 5*148 + 148 = 888 <= 912 -> exactly 6 uniform columns. -->
+    <dimen name="tile_app_w">124dp</dimen>
     <dimen name="tile_app_h">140dp</dimen>
     <!-- continue watching cards -->
     <dimen name="cont_w">332dp</dimen>
     <dimen name="cont_h">192dp</dimen>
     <dimen name="cont_card_w">320dp</dimen>
     <dimen name="cont_card_h">180dp</dimen>
+    <!-- Small gap between Continue/YouTube cards: kept inside card_pad so
+         cards never touch, tighter than the icon ribbon gutter. -->
+    <dimen name="cont_card_gap">12dp</dimen>
     <!-- common -->
     <dimen name="radius_card">14dp</dimen>
     <dimen name="radius_tile">14dp</dimen>
     <dimen name="ring_stroke">2dp</dimen>
+    <!-- Focus feedback (spec): icon tiles scale to 110% and show a diffused
+         white halo of this radius beyond the icon edge. -->
+    <dimen name="glow_pad">12dp</dimen>
     <!-- Spacing system: gaps between icons/thumbnails — single source of truth,
          consumed by the launcher layouts + the programmatic leanback presenters -->
     <dimen name="screen_pad_v">24dp</dimen>
     <dimen name="screen_pad_h">24dp</dimen>
     <dimen name="header_top">16dp</dimen>
     <dimen name="header_bottom">16dp</dimen>
-    <dimen name="tile_gutter">32dp</dimen>
+    <!-- pitch = tile_app_w + tile_gutter = 148dp -> 6 per row in the 912dp budget -->
+    <dimen name="tile_gutter">24dp</dimen>
     <dimen name="grid_row_gap">24dp</dimen>
     <dimen name="icon_label_gap">8dp</dimen>
     <dimen name="caption_gap">4dp</dimen>
@@ -62,4 +74,24 @@
     <dimen name="splash_wordmark">28sp</dimen>
     <dimen name="splash_bar_w">180dp</dimen>
     <dimen name="splash_bar_h">6dp</dimen>
+    <!-- settings: two-pane Google TV layout (left navigation rail + right detail) -->
+    <dimen name="st_rail_width">300dp</dimen>
+    <dimen name="st_rail_pad">16dp</dimen>
+    <dimen name="st_rail_row_h">64dp</dimen>
+    <dimen name="st_rail_row_gap">10dp</dimen>
+    <dimen name="st_rail_icon">26dp</dimen>
+    <dimen name="st_rail_icon_gap">16dp</dimen>
+    <dimen name="st_rail_text">18sp</dimen>
+    <dimen name="st_detail_pad">32dp</dimen>
+    <dimen name="st_panel_title">28sp</dimen>
+    <dimen name="st_panel_title_gap">12dp</dimen>
+    <dimen name="st_option_h">88dp</dimen>
+    <dimen name="st_option_gap">14dp</dimen>
+    <dimen name="st_option_icon">34dp</dimen>
+    <dimen name="st_option_icon_gap">20dp</dimen>
+    <dimen name="st_option_text">20sp</dimen>
+    <dimen name="st_option_sub">15sp</dimen>
+    <dimen name="st_tag_pad_h">14dp</dimen>
+    <dimen name="st_tag_pad_v">8dp</dimen>
+    <dimen name="st_tag_text">15sp</dimen>
 </resources>

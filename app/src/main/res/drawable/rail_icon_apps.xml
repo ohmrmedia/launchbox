@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- All-Apps layout category tile: a 2x2 grid of squares (the launcher grid). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="@color/rail_icon_tint">
+    <path
+        android:fillAlpha="0.96"
+        android:fillColor="#FFFFFF"
+        android:pathData="M3,3h8.5v8.5H3z M12.5,3H21v8.5h-8.5z M3,12.5h8.5V21H3z M12.5,12.5H21V21h-8.5z" />
+</vector>
