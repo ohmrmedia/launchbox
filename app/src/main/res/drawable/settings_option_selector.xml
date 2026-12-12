@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shared card background for rail + detail option cards.
+     Focus wins (white fill); then "selected" (white selection ring);
+     default is the flat surface. One source of truth for both panes. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true" android:drawable="@drawable/row_focus" />
+    <item android:state_selected="true" android:drawable="@drawable/settings_card_selected" />
+    <item android:drawable="@drawable/row_default" />
+</selector>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monitor / TV glyph: "Use Google TV as home" + system-settings escape hatches. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="@color/rail_icon_tint">
+    <!-- screen (bezel via even-odd inner rect) -->
+    <path
+        android:fillAlpha="0.96"
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M3,3h18v11H3z M5,5v7h14V5z" />
+    <!-- neck -->
+    <path
+        android:fillAlpha="0.96"
+        android:fillColor="#FFFFFF"
+        android:pathData="M10.5,14h3v3h-3z" />
+    <!-- base -->
+    <path
+        android:fillAlpha="0.96"
+        android:fillColor="#FFFFFF"
+        android:pathData="M7,17h10v2H7z" />
+</vector>

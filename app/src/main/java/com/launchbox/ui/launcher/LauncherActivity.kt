@@ -16,8 +16,10 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.text.format.DateFormat
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.SoundEffectConstants
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -44,6 +46,7 @@ import com.launchbox.tv.data.ContinueItem
 import com.launchbox.tv.data.ContinueWatchingRepository
 import com.launchbox.tv.data.YouTubeCard
 import com.launchbox.tv.data.YouTubeRepository
+import com.launchbox.tv.ui.AllAppsMode
 import com.launchbox.tv.ui.ThumbnailLoader
 import com.launchbox.tv.ui.settings.SettingsActivity
 import java.text.SimpleDateFormat
@@ -93,24 +96,38 @@ private class RibbonPresenter(
 
     override fun onCreateViewHolder(parent: ViewGroup): ViewHolder {
         val ctx = parent.context
-        val density = ctx.resources.displayMetrics.density
         val root = LinearLayout(ctx)
         root.orientation = LinearLayout.VERTICAL
         root.gravity = Gravity.CENTER_HORIZONTAL
         root.isFocusable = true
         root.isClickable = true
 
+        // Spec'd focus feedback: the selected icon renders at 110% with a
+        // diffused white halo. The halo lives in a FrameLayout that is slightly
+        // larger than the icon so it can extend past the icon edge while keeping
+        // the tile's layout slot (and label position) unchanged.
+        val pad = ctx.resources.getDimensionPixelSize(R.dimen.glow_pad)
+        val wrap = FrameLayout(ctx)
+        val glow = ImageView(ctx).apply {
+            setImageDrawable(ctx.resources.getDrawable(R.drawable.icon_glow, ctx.theme))
+            alpha = GLOW_BASE_ALPHA // base halo always visible; 1f on focus
+        }
+        wrap.addView(glow, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
         val icon = ImageView(ctx).apply {
             // Deterministic rounded corners on the icon itself (works for any
             // drawable type; no bitmap manipulation that can silently fail).
             clipToOutline = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) {
                     outline.setRoundRect(0, 0, view.width, view.height, iconPx / 5f)
                 }
             }
         }
-        root.addView(icon, LinearLayout.LayoutParams(iconPx, iconPx))
+        wrap.addView(icon, FrameLayout.LayoutParams(iconPx, iconPx).apply { gravity = Gravity.CENTER })
+        root.addView(wrap, LinearLayout.LayoutParams(iconPx + pad * 2, iconPx + pad * 2))
 
         val label = TextView(ctx)
         label.typeface = BrandFont.regular(ctx)
@@ -120,8 +137,15 @@ private class RibbonPresenter(
         label.gravity = Gravity.CENTER
         label.setTextColor(0xE6FFFFFF.toInt())
         val labelLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        labelLp.topMargin = ctx.resources.getDimensionPixelSize(R.dimen.icon_label_gap)
+        // Caption hugs the icon: the visible icon->caption gap is the ~4dp
+        // caption_gap, sitting inside the glow_pad buffer so the solid icon
+        // never reaches the text at any focus scale.
+        labelLp.topMargin = ctx.resources.getDimensionPixelSize(R.dimen.caption_gap) - pad
         root.addView(label, labelLp)
+
+        // Recycled views keep stale transforms/alpha — start unfocused and wire
+        // the focus feedback (110% scale + halo) on attach.
+        root.setOnFocusChangeListener { _, has -> iconFocus(root, glow, has) }
 
         root.layoutParams = (parent as? RecyclerView)?.layoutManager
             ?.generateLayoutParams(RecyclerView.LayoutParams(itemW, itemH))
@@ -132,9 +156,18 @@ private class RibbonPresenter(
     override fun onBindViewHolder(holder: ViewHolder, item: Any) {
         val it = item as RibbonItem
         val root = holder.view as ViewGroup
-        val icon = root.getChildAt(0) as ImageView
+        val wrap = root.getChildAt(0) as ViewGroup
+        val icon = wrap.getChildAt(1) as ImageView
         val label = root.getChildAt(1) as TextView
-        icon.setImageDrawable(it.icon)
+        // Recycled views: start neutral. The focus listener was nulled in
+        // onUnbindViewHolder — re-attach it on EVERY bind or a tile that went
+        // through one unbind cycle would permanently lose its glow + 110%
+        // scale feedback.
+        root.setOnFocusChangeListener { _, has -> iconFocus(root, wrap.getChildAt(0), has) }
+        Log.d("NavTick", "RIBBON-BIND root=${root.javaClass.simpleName}@${System.identityHashCode(root)}")
+        iconFocus(root, wrap.getChildAt(0), false)
+        // Non-square / padded launcher art: trim opaque box + re-center.
+        icon.setImageDrawable(it.icon?.trimCenter(holder.view.context.resources))
         label.text = it.label
         root.alpha = it.alpha
         if (it.onClick != null) {
@@ -148,8 +181,16 @@ private class RibbonPresenter(
     }
 
     override fun onUnbindViewHolder(holder: ViewHolder) {
-        holder.view.setOnClickListener(null)
-        holder.view.alpha = 1f
+        val root = holder.view as ViewGroup
+        root.animate().cancel() // kill any in-flight focus anim before reuse
+        root.scaleX = 1f
+        root.scaleY = 1f
+        root.setOnClickListener(null)
+        root.alpha = 1f
+        Log.d("NavTick", "RIBBON-UNBIND", Throwable("ribbon unbind trace"))
+        root.setOnFocusChangeListener(null)
+        // Drop the focus feedback so a recycled tile never starts scaled/glowing.
+        iconFocus(root, (root.getChildAt(0) as ViewGroup).getChildAt(0), false)
     }
 }
 
@@ -162,35 +203,51 @@ private class AppPresenter(
 
     override fun onCreateViewHolder(parent: ViewGroup): ViewHolder {
         val ctx = parent.context
-        val density = ctx.resources.displayMetrics.density
         val root = LinearLayout(ctx)
         root.orientation = LinearLayout.VERTICAL
         root.gravity = Gravity.CENTER_HORIZONTAL
         root.isFocusable = true
         root.isClickable = true
 
+        // Spec'd focus feedback: selected icon renders at 110% with a diffused
+        // white halo (same focus language as the ribbon — see iconFocus()).
+        val pad = ctx.resources.getDimensionPixelSize(R.dimen.glow_pad)
+        val wrap = FrameLayout(ctx)
+        val glow = ImageView(ctx).apply {
+            setImageDrawable(ctx.resources.getDrawable(R.drawable.icon_glow, ctx.theme))
+            alpha = GLOW_BASE_ALPHA // base halo always visible; 1f on focus
+        }
+        wrap.addView(glow, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
         val icon = ImageView(ctx).apply {
             // Deterministic rounded corners on the icon itself (works for any
             // drawable type; no bitmap manipulation that can silently fail).
             clipToOutline = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) {
                     outline.setRoundRect(0, 0, view.width, view.height, iconPx / 5f)
                 }
             }
         }
-        root.addView(icon, LinearLayout.LayoutParams(iconPx, iconPx))
+        wrap.addView(icon, FrameLayout.LayoutParams(iconPx, iconPx).apply { gravity = Gravity.CENTER })
+        root.addView(wrap, LinearLayout.LayoutParams(iconPx + pad * 2, iconPx + pad * 2))
 
         val label = TextView(ctx)
         label.typeface = BrandFont.regular(ctx)
-        label.textSize = 18f // spec: 18sp names
+        label.textSize = 13f // steer: 12-14sp legible caption for the 124dp tile
         label.maxLines = 1
         label.ellipsize = TextUtils.TruncateAt.END
         label.gravity = Gravity.CENTER
         label.setTextColor(0xE6FFFFFF.toInt())
         val labelLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        labelLp.topMargin = ctx.resources.getDimensionPixelSize(R.dimen.icon_label_gap)
+        // Caption hugs the icon: the visible icon->caption gap is the ~4dp
+        // caption_gap, sitting inside the glow_pad buffer so the solid icon
+        // never reaches the text at any focus scale.
+        labelLp.topMargin = ctx.resources.getDimensionPixelSize(R.dimen.caption_gap) - pad
         root.addView(label, labelLp)
+        root.setOnFocusChangeListener { _, has -> iconFocus(root, glow, has) }
 
         root.layoutParams = (parent as? RecyclerView)?.layoutManager
             ?.generateLayoutParams(RecyclerView.LayoutParams(itemW, itemH))
@@ -201,11 +258,19 @@ private class AppPresenter(
     override fun onBindViewHolder(holder: ViewHolder, item: Any) {
         val app = item as AppEntry
         val root = holder.view as ViewGroup
-        val icon = root.getChildAt(0) as ImageView
+        // icon now sits inside the glow wrapper (child 0 = glow, child 1 = icon)
+        val wrap = root.getChildAt(0) as ViewGroup
+        val icon = wrap.getChildAt(1) as ImageView
         val label = root.getChildAt(1) as TextView
+        // Re-attach on every bind: onUnbindViewHolder nulls the focus
+        // listener, so without this a recycled tile would permanently lose
+        // the glow + 110% scale feedback.
+        root.setOnFocusChangeListener { _, has -> iconFocus(root, wrap.getChildAt(0), has) }
+        iconFocus(root, wrap.getChildAt(0), false) // reset any recycled focus state
         val source = app.iconDrawableOrUrl as? BitmapDrawable
         icon.setImageDrawable(if (source != null) {
-            roundedIcon(source, iconPx / 5, holder.view.context.resources)
+            val res = holder.view.context.resources
+            roundedIcon(source.trimCenter(res), iconPx / 5, res)
         } else {
             GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF5F6368.toInt(), 0xFF000000.toInt()))
                 .apply { cornerRadius = iconPx / 6f }
@@ -218,7 +283,14 @@ private class AppPresenter(
     }
 
     override fun onUnbindViewHolder(holder: ViewHolder) {
-        holder.view.setOnClickListener(null)
+        val root = holder.view as ViewGroup
+        root.animate().cancel() // kill any in-flight focus anim before reuse
+        root.scaleX = 1f
+        root.scaleY = 1f
+        root.setOnClickListener(null)
+        root.setOnFocusChangeListener(null)
+        val wrap = root.getChildAt(0) as? ViewGroup
+        if (wrap != null) iconFocus(root, wrap.getChildAt(0), false)
     }
 }
 
@@ -226,20 +298,47 @@ private class ContinuePresenter(
     private val itemW: Int,
     private val itemH: Int,
     private val radiusPx: Int,
-    private val ringPx: Int
+    private val ringPx: Int,
+    private val thumbs: ThumbnailLoader
 ) : Presenter() {
 
     override fun onCreateViewHolder(parent: ViewGroup): ViewHolder {
         val ctx = parent.context
-        val density = ctx.resources.displayMetrics.density
         val root = FrameLayout(ctx)
         root.isFocusable = true
         root.isClickable = true
+        // Screenshot + ring must never bleed past the card's rounded bounds.
+        root.clipToOutline = true
+        // [0] Diffused glow halo — same focus language as the icon ribbons:
+        // base halo always visible, full strength + 110% scale on focus.
+        val glow = ImageView(ctx)
+        glow.setImageDrawable(ctx.resources.getDrawable(R.drawable.icon_glow, ctx.theme))
+        glow.alpha = GLOW_BASE_ALPHA
+        glow.isFocusable = false
+        root.addView(
+            glow,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        )
+        // [1] Program screenshot — fills the whole card bounds, CENTER_CROP,
+        // clipped to the rounded outline; the gradient (root background)
+        // shows underneath while/when no thumbnail is available.
+        val thumb = ImageView(ctx)
+        thumb.scaleType = ImageView.ScaleType.CENTER_CROP
+        thumb.isFocusable = false
+        root.addView(
+            thumb,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        )
 
         val info = LinearLayout(ctx)
         info.orientation = LinearLayout.VERTICAL
         val pad = ctx.resources.getDimensionPixelSize(R.dimen.card_pad)
         info.setPadding(pad, pad, pad, pad)
+        // Bottom-up scrim so the text stays legible over the screenshot.
+        info.background = GradientDrawable(
+            GradientDrawable.Orientation.BOTTOM_TOP,
+            intArrayOf(0xB3000000.toInt(), 0x00000000.toInt())
+        )
 
         val title = TextView(ctx)
         title.typeface = BrandFont.regular(ctx)
@@ -301,20 +400,40 @@ private class ContinuePresenter(
     override fun onBindViewHolder(holder: ViewHolder, item: Any) {
         val card = item as ContinueCard
         val root = holder.view as FrameLayout
+        // Recycled view: cancel any in-flight focus anim and reset
+        // deterministic base state (scale 1.0, glow 0) before rebinding.
+        root.animate().cancel()
+        root.scaleX = 1f
+        root.scaleY = 1f
+        root.getChildAt(0).let { it.animate().cancel(); it.alpha = 0f }
+        root.getChildAt(3).alpha = 0f
         root.tag = intArrayOf(card.color1, card.color2)
-        val info = root.getChildAt(0) as LinearLayout
+        // Re-attach on every bind: onUnbindViewHolder nulls the listener, so a
+        // recycled card would permanently lose the glow / ring / scale focus
+        // feedback without this.
+        root.setOnFocusChangeListener { v, has -> applyFocus(v, has) }
+        // Base gradient applied here (not only on focus) so the card is never
+        // blank while the screenshot is still loading.
+        applyFocus(root, false)
+        // [1] Program screenshot via the shared loader (null/blank/failed URL
+        // keeps the gradient fallback; ThumbnailLoader never throws).
+        val thumb = root.getChildAt(1) as ImageView
+        thumb.setImageDrawable(null)
+        thumbs.load(card.item.thumbnailUrl, thumb)
+        val info = root.getChildAt(2) as LinearLayout
         (info.getChildAt(0) as TextView).text = card.item.title
         (info.getChildAt(1) as TextView).text = card.item.subtitle
         val resume = card.item.resumeLabel
         (info.getChildAt(2) as TextView).text =
             if (resume != null) card.item.sourceApp + " • " + resume else card.item.sourceApp
-        applyFocus(root, false)
         // Phase 3: card onClick carries the real launch (closure built in the
         // activity scope, where the services seam is reachable).
         root.setOnClickListener { card.onClick() }
-        // Phase-4: d-pad "×" dismissal — UP on a focused card removes it.
+        // Phase-4: "×" dismissal — BACK on a focused card removes the card.
+        // (UP is normal navigation: it leaves the row. The earlier UP-dismiss
+        // mapping made the whole section vanish mid-scroll.)
         root.setOnKeyListener { _, keyCode, event ->
-            if (keyCode == KeyEvent.KEYCODE_DPAD_UP && event.action == KeyEvent.ACTION_DOWN) {
+            if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_DOWN) {
                 card.onDismiss(card)
                 true
             } else {
@@ -329,22 +448,33 @@ private class ContinuePresenter(
         g.cornerRadius = radiusPx.toFloat()
         if (focused) g.setStroke(ringPx, 0xFFFFFFFF.toInt()) // 2dp white ring on focus
         v.background = g
-        ((v as ViewGroup).getChildAt(1) as? View)?.let { it.alpha = if (focused) 1f else 0f }
+        // [0] Glow halo (same 220ms / 1.10x language as the icon rows).
+        (v as? ViewGroup)?.getChildAt(0)?.let {
+            it.animate().alpha(if (focused) 1f else 0f).setDuration(ICON_FOCUS_ANIM_MS).start()
+        }
+        // [3] "×" dismiss chip.
+        (v as ViewGroup).getChildAt(3).let { it.alpha = if (focused) 1f else 0f }
         v.animate()
-            .scaleX(if (focused) 1.03f else 1f)
-            .scaleY(if (focused) 1.03f else 1f)
-            .setDuration(120L)
+            .scaleX(if (focused) ICON_FOCUS_SCALE else 1f)
+            .scaleY(if (focused) ICON_FOCUS_SCALE else 1f)
+            .setDuration(ICON_FOCUS_ANIM_MS)
             .start()
     }
 
     override fun onUnbindViewHolder(holder: ViewHolder) {
-        holder.view.animate().cancel()
-        holder.view.setOnClickListener(null)
-        holder.view.setOnFocusChangeListener(null)
-        holder.view.setOnKeyListener(null)
-        holder.view.background = null
-        holder.view.tag = null
-        ((holder.view as ViewGroup).getChildAt(1) as? View)?.alpha = 0f
+        val v = holder.view
+        val fg = v as? ViewGroup
+        v.animate().cancel()
+        v.scaleX = 1f
+        v.scaleY = 1f
+        v.setOnClickListener(null)
+        v.setOnFocusChangeListener(null)
+        v.setOnKeyListener(null)
+        v.background = null
+        v.tag = null
+        fg?.getChildAt(0)?.let { it.animate().cancel(); it.alpha = 0f }
+        (fg?.getChildAt(1) as? ImageView)?.let { thumbs.cancel(it); it.setImageDrawable(null) }
+        fg?.getChildAt(3)?.alpha = 0f
     }
 }
 
@@ -366,10 +496,20 @@ private class YouTubePresenter(
 
     override fun onCreateViewHolder(parent: ViewGroup): ViewHolder {
         val ctx = parent.context
-        val density = ctx.resources.displayMetrics.density
         val root = FrameLayout(ctx)
         root.isFocusable = true
         root.isClickable = true
+
+        // [0] Diffused glow halo — same focus language as the icon rows and
+        // the Continue cards: base halo always visible, full on focus.
+        val glow = ImageView(ctx)
+        glow.setImageDrawable(ctx.resources.getDrawable(R.drawable.icon_glow, ctx.theme))
+        glow.alpha = GLOW_BASE_ALPHA
+        glow.isFocusable = false
+        root.addView(
+            glow,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        )
 
         // 16:9 thumbnail fills the card; slate gradient shows while it loads.
         val thumb = ImageView(ctx)
@@ -435,18 +575,30 @@ private class YouTubePresenter(
     override fun onBindViewHolder(holder: ViewHolder, item: Any) {
         val card = item as YouTubeCardItem
         val root = holder.view as FrameLayout
-        val thumb = root.getChildAt(0) as ImageView
-        val info = root.getChildAt(1) as LinearLayout
+        // Recycled view: cancel in-flight anims and reset base state first.
+        root.animate().cancel()
+        root.getChildAt(0).let { it.animate().cancel(); it.alpha = 0f }
+        val thumb = root.getChildAt(1) as ImageView
+        val info = root.getChildAt(2) as LinearLayout
         (info.getChildAt(0) as TextView).text = card.title
         (info.getChildAt(1) as TextView).text = card.channel
         root.alpha = 1f
         root.setOnClickListener { card.onClick() }
+        // Re-attach on every bind: onUnbindViewHolder nulls the listener, so a
+        // recycled card would permanently lose the glow / ring / scale focus
+        // feedback without this.
+        root.setOnFocusChangeListener { _, has -> applyFocus(root, has) }
         // Remote thumbnail through the project's hand-rolled loader (async, cached).
+        thumb.setImageDrawable(null)
         thumbs.load(card.thumbnailUrl, thumb)
         applyFocus(root, false)
     }
 
     private fun applyFocus(root: FrameLayout, focused: Boolean) {
+        // [0] Glow halo (same 220ms / 1.10x language as the icon rows).
+        root.getChildAt(0).let {
+            it.animate().alpha(if (focused) 1f else 0f).setDuration(ICON_FOCUS_ANIM_MS).start()
+        }
         val ring = root.getChildAt(3) as View
         val g = GradientDrawable()
         g.setColor(0x00000000) // transparent fill; only the focus stroke is painted
@@ -454,20 +606,116 @@ private class YouTubePresenter(
         if (focused) g.setStroke(ringPx, 0xFFFFFFFF.toInt()) // 2dp white ring on focus
         ring.background = g
         root.animate()
-            .scaleX(if (focused) 1.03f else 1f)
-            .scaleY(if (focused) 1.03f else 1f)
-            .setDuration(120L)
+            .scaleX(if (focused) ICON_FOCUS_SCALE else 1f)
+            .scaleY(if (focused) ICON_FOCUS_SCALE else 1f)
+            .setDuration(ICON_FOCUS_ANIM_MS)
             .start()
     }
 
     override fun onUnbindViewHolder(holder: ViewHolder) {
         val root = holder.view as FrameLayout
-        (root.getChildAt(0) as? ImageView)?.let { thumbs.cancel(it) } // drop pending callbacks
         root.animate().cancel()
+        root.getChildAt(0).let { it.animate().cancel(); it.alpha = 0f }
+        (root.getChildAt(1) as? ImageView)?.let { thumbs.cancel(it); it.setImageDrawable(null) }
+        root.scaleX = 1f
+        root.scaleY = 1f
         root.setOnClickListener(null)
         root.setOnFocusChangeListener(null)
         root.getChildAt(3).background = null
     }
+}
+
+/**
+ * Non-square / padded launcher art (e.g. Peacock with transparent margins)
+ * reads as small or off-center in a square FIT_CENTER frame. Trim the opaque
+ * bounding box and re-center in a square canvas at the icon's original size.
+ * Well-bounded bitmaps and non-bitmap drawables come back unchanged; any
+ * failure returns the original drawable (never crash).
+ */
+private fun BitmapDrawable.trimCenter(res: android.content.res.Resources?): BitmapDrawable {
+    return try {
+        val src = bitmap
+        val w = src.width
+        val h = src.height
+        if (w == 0 || h == 0) return this
+        var minX = w; var minY = h; var maxX = -1; var maxY = -1
+        for (y in 0 until h step 4) {
+            for (x in 0 until w step 4) {
+                if ((src.getPixel(x, y) ushr 24) > 16) {
+                    if (x < minX) minX = x
+                    if (y < minY) minY = y
+                    if (x > maxX) maxX = x
+                    if (y > maxY) maxY = y
+                }
+            }
+        }
+        if (maxX < 0) return this // fully transparent
+        val bw = maxX - minX + 1
+        val bh = maxY - minY + 1
+        if (bw >= w * 0.72f && bh >= h * 0.72f) return this // already well-bounded
+        val crop = Bitmap.createBitmap(src, minX, minY, bw, bh)
+        if (crop === src) return this
+        val size = maxOf(w, h)
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        c.drawARGB(0, 0, 0, 0)
+        c.drawBitmap(crop, (size - crop.width) / 2f, (size - crop.height) / 2f, null)
+        crop.recycle()
+        BitmapDrawable(res, out)
+    } catch (t: Throwable) {
+        this
+    }
+}
+
+/**
+ * Utility tiles (Play Store / Settings) carry local vector icons and the tile
+ * bindings only render BitmapDrawables — draw the vector into a 256dp-wide
+ * alpha bitmap so it shows up in the tile.
+ */
+private fun rasterize(ctx: android.content.Context, resId: Int): BitmapDrawable? {
+    val d = try {
+        ctx.resources.getDrawable(resId, ctx.theme)
+    } catch (t: Throwable) {
+        return null
+    } ?: return null
+    val px = (ctx.resources.displayMetrics.density * 256f).toInt()
+    return try {
+        val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        d.setBounds(0, 0, px, px)
+        d.draw(c)
+        BitmapDrawable(ctx.resources, bmp)
+    } catch (t: Throwable) {
+        d as? BitmapDrawable
+    }
+}
+
+private const val ICON_FOCUS_SCALE = 1.10f
+private const val ICON_FOCUS_ANIM_MS = 220L
+// Always-on base halo: every tile carries a soft glow-diffusion shadow even
+// when not selected; focus boosts it to full strength + 110% icon scale.
+private const val GLOW_BASE_ALPHA = 0.30f
+
+/**
+ * Spec'd focus feedback for icon tiles (ribbon + app grid): a selected icon
+ * renders at 110% with a softly diffused white halo. One shared animation path
+ * so both rows keep a single focus language. Cheap (transform + alpha, no
+ * layout invalidation) so it holds up on the box GPU with leanback's
+ * RecyclerViews. [glow] is the halo view placed *under* the icon (added first
+ * in the wrapper FrameLayout); it stays un-scaled while the root scales, which
+ * keeps the halo a soft constant diffuse instead of stretching with the icon.
+ */
+private fun iconFocus(root: View, glow: View, focused: Boolean) {
+    val scale = if (focused) ICON_FOCUS_SCALE else 1f
+    root.animate().cancel()
+    glow.animate().cancel()
+    root.animate()
+        .scaleX(scale)
+        .scaleY(scale)
+        .setDuration(ICON_FOCUS_ANIM_MS)
+    glow.animate()
+        .alpha(if (focused) 1f else GLOW_BASE_ALPHA)
+        .setDuration(ICON_FOCUS_ANIM_MS)
 }
 
 /** Rounds a [BitmapDrawable] to a radius; falls back to the source drawable on failure. */
@@ -522,10 +770,14 @@ class LauncherActivity : AppCompatActivity() {
     private lateinit var modalOverlay: View
     private lateinit var modalYes: View
     private lateinit var modalNo: View
-    private lateinit var favRow: GridRow
     private lateinit var contRow: GridRow
     private lateinit var contHeader: View
-    private lateinit var appRow: GridRow
+    private lateinit var matrixFirstRow: GridRow
+    private lateinit var shelfRow: GridRow
+    /** Phase-5: which home layout buildRows() built (matrix vs single-row shelf). */
+    private var singleMode = false
+    /** Phase-5c: the mode actually rendered. null on cold start. onResume diffs against this to live-apply a Settings change (back arrow) without a restart. */
+    private var appliedMode: String? = null
 
     // Shared hand-rolled image loader for the YouTube ribbon (no Glide/Coil).
     private val thumbLoader = ThumbnailLoader()
@@ -576,6 +828,18 @@ class LauncherActivity : AppCompatActivity() {
         super.onResume()
         clockHandler.removeCallbacks(clockTick)
         clockHandler.post(clockTick)
+        // Phase-5c: live-apply a home-layout change made in Settings — the activity
+        // resumes the moment the user presses back, so if a newly selected mode differs
+        // from what is currently on screen, rebuild in place instead of a restart.
+        // (appliedMode starts null, and buildRows() syncs it, so the cold-start
+        // onResume is a clean no-op.)
+        val currentMode = AllAppsMode.fromPref(
+            prefs.getString(AllAppsMode.KEY, AllAppsMode.DEFAULT) ?: AllAppsMode.DEFAULT
+        )
+        if (appliedMode != currentMode) {
+            buildRows()        // rebuilds content_frame; also syncs appliedMode
+            postHomeFocus()    // re-assert focus on the freshly built first tile
+        }
         refreshBanner()
         // Phase-4: usage events change while the app was backgrounded (that's
         // the whole point of the recent-apps source) — re-poll the ribbon.
@@ -601,7 +865,32 @@ class LauncherActivity : AppCompatActivity() {
                 return true
             }
         }
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            playNavTick(event.keyCode)
+        }
         return super.dispatchKeyEvent(event)
+    }
+
+    /**
+     * One navigation tick per D-pad key press, direction from the keyCode.
+     * Keyed off the pressed key (not focus geometry), so LEFT/RIGHT/UP/DOWN each
+     * fire their own sound exactly once, even when the vertical-flow focus
+     * traversal jumps across rows. BACK is not listed and is never touched.
+     */
+    private fun playNavTick(keyCode: Int) {
+        val sound = when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_LEFT  -> SoundEffectConstants.NAVIGATION_LEFT
+            KeyEvent.KEYCODE_DPAD_RIGHT -> SoundEffectConstants.NAVIGATION_RIGHT
+            KeyEvent.KEYCODE_DPAD_UP    -> SoundEffectConstants.NAVIGATION_UP
+            KeyEvent.KEYCODE_DPAD_DOWN  -> SoundEffectConstants.NAVIGATION_DOWN
+            else -> return
+        }
+        try {
+            val v = window?.decorView ?: mainRoot
+            v.playSoundEffect(sound)
+        } catch (t: Throwable) {
+            // Cosmetic only — never let a missing tick break navigation.
+        }
     }
 
     /* ------------------------------ splash -------------------------- */
@@ -623,14 +912,76 @@ class LauncherActivity : AppCompatActivity() {
             modalOverlay.visibility = View.VISIBLE
             modalYes.requestFocus()
         } else {
-            favRow.grid.post { favRow.grid.getChildAt(0)?.requestFocus() }
+            postHomeFocus()
         }
+    }
+
+    /**
+     * Hand the d-pad to the topmost visible row of the mode that buildRows()
+     * built: the All-Apps matrix's first tile (matrix mode) or the first
+     * Continue card (single row), falling back to the recency shelf when the
+     * top sections are still empty.
+     */
+    private fun postHomeFocus() {
+        val target: View? = when {
+            !singleMode && ::matrixFirstRow.isInitialized && matrixFirstRow.grid.childCount > 0
+                -> matrixFirstRow.grid.getChildAt(0)
+            !singleMode && ::contRow.isInitialized && contRow.grid.visibility == View.VISIBLE
+                    && contRow.grid.childCount > 0 -> contRow.grid.getChildAt(0)
+            singleMode && ::contRow.isInitialized && contRow.grid.visibility == View.VISIBLE
+                    && contRow.grid.childCount > 0 -> contRow.grid.getChildAt(0)
+            singleMode && ::shelfRow.isInitialized -> shelfRow.grid.getChildAt(0)
+            else -> null
+        }
+        if (target != null) target.post { target.requestFocus() }
     }
 
     /* ------------------------------ rows ---------------------------- */
 
     private fun buildRows() {
         val contentFrame = findViewById<FrameLayout>(R.id.content_frame)
+        contentFrame.removeAllViews() // rebuild path: always build onto a clean slate
+
+        // Phase-5: the home layout comes from the shared seam — Matrix (the
+        // default) vs Single-Row (recency shelf pinned to the bottom).
+        val mode = AllAppsMode.fromPref(
+            prefs.getString(AllAppsMode.KEY, AllAppsMode.DEFAULT) ?: AllAppsMode.DEFAULT
+        )
+        singleMode = AllAppsMode.isSingle(mode)
+        appliedMode = mode // keep the record in sync on every build so onResume's diff is correct
+
+        val conts = services.continueWatching.loadItems().mapIndexed { i, it -> makeContinueCard(it, i) }
+
+        if (singleMode) {
+            // Single-row mode, bottom-anchored (Google-home shelf style):
+            // everything lives in ONE cluster pinned to the bottom of the
+            // content frame — YouTube block first, the recency shelf in the
+            // middle, Continue Watching at the bottom edge — so the top of
+            // the screen stays clear instead of the YouTube row floating at
+            // the top edge. No matrix, no favourites ribbon.
+            val bottom = LinearLayout(this)
+            bottom.orientation = LinearLayout.VERTICAL
+            addYouTubeBlock(bottom)
+            addShelf(bottom)
+            addContinueBlock(bottom, conts)
+            val blp = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM
+            )
+            blp.bottomMargin = dp(16f) // keep the cluster off the TV's bottom edge
+            contentFrame.addView(bottom, blp)
+        } else {
+            // Matrix mode order (Phase-5): All-Apps matrix first, THEN Continue
+            // Watching, THEN YouTube — inside the scrollable page as before.
+            val allApps = services.apps.loadApps().sortedBy { it.displayName } // A→Z
+            buildMatrix(contentFrame, allApps, conts)
+        }
+    }
+
+    /* --------------------- matrix mode (default) -------------------- */
+
+    private fun buildMatrix(contentFrame: FrameLayout, allApps: List<AppEntry>, conts: List<ContinueCard>) {
         val rows = LinearLayout(this)
         rows.orientation = LinearLayout.VERTICAL
         // TV safe-area breathing room above the first section header and below
@@ -639,50 +990,94 @@ class LauncherActivity : AppCompatActivity() {
         val vpad = dim(R.dimen.screen_pad_v)
         rows.setPadding(0, vpad, 0, vpad)
 
-        val allApps = services.apps.loadApps().sortedBy { it.displayName } // A→Z
-        val favs = services.favorites.loadFavorites().sortedBy { it.displayName }
-        val ribbon = favs.map { fav ->
-            RibbonItem(
-                label = fav.displayName,
-                icon = fav.iconDrawableOrUrl as? BitmapDrawable,
-                alpha = 0.72f + (fav.displayName.length % 4) * 0.06f, // deterministic per-name alpha
-                // Phase 3: resolve the favorite by name against the installed
-                // list, then launch via the services seam; a dead target falls
-                // back to the shared toast (same pattern as Continue cards).
-                onClick = {
-                    val target = allApps.firstOrNull { it.displayName == fav.displayName }
-                        ?: AppEntry(fav.packageName, fav.displayName, null, "favorite")
-                    val ok = if (target.packageName.isBlank()) {
-                        false
-                    } else {
-                        services.apps.launchSafe(target)
-                    }
-                    if (!ok) {
-                        Toast.makeText(this@LauncherActivity, getString(R.string.toast_open_failed, fav.displayName), Toast.LENGTH_SHORT).show()
-                    }
-                }
+        // --- ALL-APPS MATRIX (order 1 of 3): centered rows of up to 6 tiles,
+        // ALL apps shown, at any TV width.
+        //
+        // Why this shape (root-caused on-box 2026-12-08 via uiautomator bounds): a single
+        // leanback HorizontalGridView fills COLUMN-major by its setNumRows(n) — it computes
+        // columns = ceil(appCount / n) and left-aligns them at the left padding edge,
+        // ignoring any inner-width strip. So "15 apps over 3 rows" always renders exactly 5
+        // columns, and NO row-count choice yields 6-per-row for 15 items (6,6,3 requires a
+        // row-major fill leanback does not do). A full-width symmetric strip cannot center
+        // either. On-box evidence: 5 tiles at x=104,400,696,992,1288 (pitch 296px),
+        // marginL=104/marginR=400 → left-aligned, 6th tile would fit (to x=1816) but is
+        // absent — column count is numRows-driven, not width-driven.
+        //
+        // Fix: build ONE 1-row grid per chunk of at most 6 apps. numRows(1) puts exactly
+        // that chunk in a single left-to-right row; wrapping each grid in a MATCH_PARENT
+        // horizontal LinearLayout with gravity=CENTER_HORIZONTAL and a fixed-width child of
+        // k*stride centers that row by its own tile count. Rows of 6 (plus one shorter,
+        // still-centered tail) with all apps visible, width-adaptive, and cross-row D-pad
+        // nav preserved because each row is an independent focusable strip.
+        val allAppsHeader = sectionHeader(R.string.section_all_apps)
+        val maxPerRow = 6
+        val stride = dim(R.dimen.tile_app_w) + dim(R.dimen.tile_gutter)    // 296px footprint (148dp)
+        val rowH = dim(R.dimen.tile_app_h) + dim(R.dimen.grid_row_gap)     // one row incl. bottom gap
+        val appPresenter = makeAppPresenter()
+        rows.addView(allAppsHeader)
+        if (allApps.isEmpty()) {
+            allAppsHeader.visibility = View.GONE
+        }
+        allApps.chunked(maxPerRow).forEach { chunk ->
+            val k = chunk.size
+            val gridRow = makeGrid(chunk, rowH, appPresenter)
+            val grid = gridRow.grid
+            grid.setNumRows(1)            // 1 row ⇒ exactly k tiles, left-to-right
+            grid.setPadding(0, 0, 0, 0)   // no side padding: items start at x=0
+            val wrap = LinearLayout(this)
+            wrap.orientation = LinearLayout.HORIZONTAL
+            wrap.gravity = Gravity.CENTER_HORIZONTAL
+            wrap.addView(grid, LinearLayout.LayoutParams(k * stride, rowH))   // fixed width = k tiles → centered
+            rows.addView(wrap, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, rowH))
+            if (!::matrixFirstRow.isInitialized) matrixFirstRow = gridRow // remember the FIRST row for initial focus
+        }
+
+        // --- order 2 of 3: Continue Watching (beneath the All-Apps matrix)
+        addContinueBlock(rows, conts)
+        // --- order 3 of 3: YouTube ribbon
+        addYouTubeBlock(rows)
+
+        // Bottom-anchored (Google-home shelf style): the page of rows packs
+        // against the BOTTOM of content_frame whenever it fits in the screen,
+        // leaving the top of the TV clear. When the page is taller than the
+        // viewport, the fillViewport/anchor pair degrades to a plain scroll
+        // that still starts at the first row — focus entry and cross-row D-pad
+        // traversal are unchanged in either case.
+        val anchor = FrameLayout(this)
+        anchor.addView(
+            rows,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM
             )
-        }.toMutableList()
-        ribbon.add(
-            RibbonItem(getString(R.string.tile_play_store), null, 1f) {
-                services.intentResolver.openPlayStore()
-            }
         )
-        // Play Store tile: fixed action tile, opened through the services seam (openPlayStore ladder).
-        ribbon.add(
-            RibbonItem(getString(R.string.tile_settings), null, 1f) { openSettings() }
+        val scroll = ScrollView(this)
+        scroll.overScrollMode = View.OVER_SCROLL_NEVER
+        scroll.isVerticalScrollBarEnabled = false
+        scroll.isFocusable = false
+        scroll.isFillViewport = true
+        scroll.addView(
+            anchor,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
         )
-
-        val conts = services.continueWatching.loadItems().mapIndexed { i, it -> makeContinueCard(it, i) }
-
-        rows.addView(sectionHeader(R.string.section_favorites))
-        favRow = makeGrid(
-            ribbon,
-            dim(R.dimen.tile_fav_h),
-            RibbonPresenter(dim(R.dimen.tile_fav_w) + dim(R.dimen.tile_gutter), dim(R.dimen.tile_fav_h), dim(R.dimen.tile_fav_icon), 18f)
+        val outerLp = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            Gravity.TOP
         )
-        rows.addView(favRow.grid)
+        contentFrame.addView(scroll, outerLp)
+    }
 
+    /**
+     * Continue Watching section (header + row), identical in both layout
+     * modes. Builds the shared contHeader/contRow fields the dismiss and
+     * re-poll paths still use.
+     */
+    private fun addContinueBlock(container: LinearLayout, conts: List<ContinueCard>) {
         // Phase-4: header + row hidden when the ribbon has no items (empty
         // new box after grants, or a fully dismissed setup card). A seed card
         // keeps the ItemBridgeAdapter's ContinueCard→presenter binding (same
@@ -703,24 +1098,30 @@ class LauncherActivity : AppCompatActivity() {
             contSeed,
             dim(R.dimen.cont_card_h),
             ContinuePresenter(
-                dim(R.dimen.cont_card_w) + dim(R.dimen.tile_gutter),
+                dim(R.dimen.cont_card_w) + dim(R.dimen.cont_card_gap), // small consistent gap between cards
                 dim(R.dimen.cont_card_h),
                 dim(R.dimen.radius_card),
-                dim(R.dimen.ring_stroke)
+                dim(R.dimen.ring_stroke),
+                thumbLoader
             )
         )
         if (conts.isEmpty()) {
             contHeader.visibility = View.GONE
             contRow.grid.visibility = View.GONE
         }
-        rows.addView(contHeader)
-        rows.addView(contRow.grid)
+        container.addView(contHeader)
+        container.addView(contRow.grid)
+    }
 
-        /* YouTube ribbon (Phase 3): visible only when services.youtube is wired
-         * AND hasKey(). loadVideos() is blocking HTTP, so it runs on a plain
-         * thread; the list is posted back via runOnUiThread. A failure or an
-         * empty list keeps the whole section hidden (loadVideos never throws —
-         * the catch is defensive contract-holding only). */
+    /**
+     * YouTube ribbon (order 3 in matrix mode / top container in single mode).
+     * Visible only when services.youtube is wired AND hasKey().
+     * loadVideos() is blocking HTTP, so it runs on a plain thread; the list
+     * is posted back via runOnUiThread. A failure or an empty list keeps the
+     * whole section hidden (loadVideos never throws — the catch is defensive
+     * contract-holding only).
+     */
+    private fun addYouTubeBlock(container: LinearLayout) {
         val yt = services.youtube
         val ytHeader = sectionHeader(R.string.section_youtube)
         val ytRow = makeGrid(
@@ -736,8 +1137,8 @@ class LauncherActivity : AppCompatActivity() {
         )
         ytHeader.visibility = View.GONE
         ytRow.grid.visibility = View.GONE
-        rows.addView(ytHeader)
-        rows.addView(ytRow.grid)
+        container.addView(ytHeader)
+        container.addView(ytRow.grid)
         if (yt != null && yt.hasKey()) {
             val repo: YouTubeRepository = yt
             Thread(
@@ -765,36 +1166,73 @@ class LauncherActivity : AppCompatActivity() {
                 "launchbox-youtube"
             ).start()
         }
+    }
 
-        rows.addView(sectionHeader(R.string.section_all_apps))
-        appRow = makeGrid(
-            allApps,
-            dim(R.dimen.tile_app_h) * 2 + dim(R.dimen.grid_row_gap),
-            AppPresenter(dim(R.dimen.tile_app_w) + dim(R.dimen.tile_gutter), dim(R.dimen.tile_app_h), dim(R.dimen.tile_app_icon)) { entry ->
-                val ok = if (entry.packageName.isNullOrBlank()) {
-                    false
-                } else {
-                    services.apps.launchSafe(entry)
-                }
-                if (!ok) {
-                    Toast.makeText(this@LauncherActivity, getString(R.string.toast_open_failed, entry.displayName), Toast.LENGTH_SHORT).show()
-                }
-            }
+    /* -------------------- single-row mode (Phase 5) ------------------ */
+
+    /**
+     * Bottom shelf (single-row mode): ONE horizontal row of every app,
+     * recency-ordered (most-recently-opened on the LEFT, least recent on the
+     * right), using the matrix's AppPresenter tiles. Sits in the middle of the
+     * bottom cluster (Gravity.BOTTOM in content_frame): the YouTube block
+     * renders directly above it, the Continue Watching block directly beneath.
+     */
+    private fun addShelf(bottom: LinearLayout) {
+        // The data seam orders by last-use and falls back to the alphabetical
+        // list on boxes without PACKAGE_USAGE_STATS, so the call is always safe.
+        val recents = services.apps.loadAppsByRecency() // most-recent → least-recent
+        val shelf = HorizontalGridView(this)
+        shelf.overScrollMode = View.OVER_SCROLL_NEVER
+        shelf.clipToPadding = false
+        val h = dim(R.dimen.screen_pad_h)
+        shelf.setPadding(h, 0, h, 0)
+        shelf.setNumRows(1) // one row: the full shelf, left-to-right
+        // Focus routing: the shelf sits in the same content_frame as the top
+        // container, so standard D-pad traversal reaches it down from the top
+        // rows (same mechanism the matrix rows already use) — no special wiring.
+        val array = ArrayObjectAdapter()
+        for (a in recents) array.add(a)
+        val itemClass = recents.firstOrNull()?.let { it::class.java } ?: Unit::class.java
+        shelf.adapter = ItemBridgeAdapter(
+            array,
+            ClassPresenterSelector().apply { addClassPresenter(itemClass, makeAppPresenter()) }
         )
-        appRow.grid.setNumRows(2)
-        rows.addView(appRow.grid)
-
-        val scroll = ScrollView(this)
-        scroll.overScrollMode = View.OVER_SCROLL_NEVER
-        scroll.isVerticalScrollBarEnabled = false
-        scroll.isFocusable = false
-        scroll.addView(rows)
-        val outerLp = FrameLayout.LayoutParams(
+        // FIXED one-row height — same formula as the matrix rows (rowH at the
+        // chunk loop above). Do NOT use WRAP_CONTENT here: leanback's HorizontalGridView
+        // swells to the AT_MOST spec it is handed when left unspecified — measured on-box
+        // 904px (936px frame minus the 16dp cluster margin) for a 280px tile row,
+        // silently voiding the cluster's Gravity.BOTTOM anchor because shelf + margin
+        // then exactly fill content_frame (dumpsys activity top, 2026-12-12). Every other
+        // row (matrix, continue, YouTube) pins its height via makeGrid's fixed heightPx.
+        val shelfH = dim(R.dimen.tile_app_h) + dim(R.dimen.grid_row_gap)
+        val lp = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP
+            shelfH
         )
-        contentFrame.addView(scroll, outerLp)
+        // First child of the bottom cluster; the cluster owns the bottom
+        // margin, and the Continue block is appended beneath it by buildRows.
+        bottom.addView(shelf, lp)
+        shelfRow = GridRow(shelf, array)
+    }
+
+    /**
+     * Tile presenter shared by the All-Apps matrix AND the single-row shelf:
+     * launches through the services seam (launchSafe) and falls back to the
+     * shared toast on a dead target.
+     */
+    private fun makeAppPresenter(): Presenter {
+        return AppPresenter(
+            dim(R.dimen.tile_app_w) + dim(R.dimen.tile_gutter), dim(R.dimen.tile_app_h), dim(R.dimen.tile_app_icon)
+        ) { entry ->
+            val ok = if (entry.packageName.isNullOrBlank()) {
+                false
+            } else {
+                services.apps.launchSafe(entry)
+            }
+            if (!ok) {
+                Toast.makeText(this@LauncherActivity, getString(R.string.toast_open_failed, entry.displayName), Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun sectionHeader(textRes: Int): TextView {
@@ -873,19 +1311,29 @@ class LauncherActivity : AppCompatActivity() {
         )
     }
 
-    /** D-pad "×" on a focused card: persist via the seam, remove from the row,
-     *  hide the whole section when the row goes empty. */
+    /** D-pad "×" (BACK) on a focused card: persist via the seam, remove from
+     *  the row. A section the user is already looking at never vanishes. */
     private fun dismissContinue(card: ContinueCard) {
         services.continueWatching.dismiss(card.item) // repo persists → survives refresh
         contRow.items.remove(card)
         val has = contRow.items.size() > 0
-        contHeader.visibility = if (has) View.VISIBLE else View.GONE
-        contRow.grid.visibility = if (has) View.VISIBLE else View.GONE
+        if (has || contHeader.visibility != View.VISIBLE) {
+            contHeader.visibility = if (has) View.VISIBLE else View.GONE
+            contRow.grid.visibility = if (has) View.VISIBLE else View.GONE
+        } else {
+            // Visible row: keep it with a neutral seed card (a re-poll can
+            // refill it) instead of collapsing the whole section.
+            contRow.items.add(
+                ContinueCard(ContinueItem("", "", "", null, null, null), 0xFF5F6368.toInt(), 0xFF000000.toInt(), {}, {})
+            )
+            contHeader.visibility = View.VISIBLE
+            contRow.grid.visibility = View.VISIBLE
+        }
         contRow.grid.post {
             val first = contRow.grid.getChildAt(0)
             if (first == null || !first.requestFocus()) {
-                // row emptied: hand the d-pad back to the row above
-                favRow.grid.getChildAt(0)?.requestFocus()
+                // row emptied: hand the d-pad to a valid row in the current mode
+                postHomeFocus()
             }
         }
     }
@@ -913,8 +1361,17 @@ class LauncherActivity : AppCompatActivity() {
                     contRow.items.clear()
                     for ((i, it) in items.withIndex()) contRow.items.add(makeContinueCard(it, i))
                     val has = items.isNotEmpty()
-                    contHeader.visibility = if (has) View.VISIBLE else View.GONE
-                    contRow.grid.visibility = if (has) View.VISIBLE else View.GONE
+                    if (has || contHeader.visibility != View.VISIBLE) {
+                        contHeader.visibility = if (has) View.VISIBLE else View.GONE
+                        contRow.grid.visibility = if (has) View.VISIBLE else View.GONE
+                    } else {
+                        // Never collapse a visible row the user is navigating.
+                        contRow.items.add(
+                            ContinueCard(ContinueItem("", "", "", null, null, null), 0xFF5F6368.toInt(), 0xFF000000.toInt(), {}, {})
+                        )
+                        contHeader.visibility = View.VISIBLE
+                        contRow.grid.visibility = View.VISIBLE
+                    }
                 }
             },
             "launchbox-continue"
@@ -990,12 +1447,12 @@ class LauncherActivity : AppCompatActivity() {
             modalOverlay.visibility = View.INVISIBLE
             services.homeSwitcher.setHomeToLaunchBox()
             Toast.makeText(this, R.string.toast_home_request_sent, Toast.LENGTH_SHORT).show()
-            favRow.grid.post { favRow.grid.getChildAt(0)?.requestFocus() }
+            postHomeFocus()
         }
         modalNo.setOnClickListener {
+            modalOverlay.visibility = View.GONE
             prefs.edit().putBoolean(KEY_ONBOARDING_SHOWN, true).apply()
-            modalOverlay.visibility = View.INVISIBLE
-            favRow.grid.post { favRow.grid.getChildAt(0)?.requestFocus() }
+            postHomeFocus()
         }
     }
 
@@ -1026,7 +1483,10 @@ class LauncherActivity : AppCompatActivity() {
 
     private fun updateClock() {
         if (!::clockText.isInitialized) return
-        clockText.text = SimpleDateFormat("HH:mm", Locale.US).format(Date()) // 24h per spec
+        // Follow the device's 12/24h setting (the Google home-screen setting on
+        // Android TV), updated live each 30s tick — no app-level pref.
+        val fmt = if (DateFormat.is24HourFormat(this)) "HH:mm" else "hh:mm a"
+        clockText.text = SimpleDateFormat(fmt, Locale.getDefault()).format(Date())
     }
 
     private companion object {

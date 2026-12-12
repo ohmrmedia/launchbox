@@ -1,155 +1,582 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- SettingsActivity layout (Phase 2): black leanback-style pane, title row
-     with Back button, focusable rows, YouTube status info row, About footer. -->
+<!--
+    Phase-5b settings screen — two-pane split, matching the stock Google TV
+    settings app (com.android.tv.settings): a left navigation rail plus a right
+    detail pane, one panel per rail category.
+
+    Fixes the "All Apps is not a selectable choice" bug by construction: every
+    rail row and option card is a focusable/clickable LinearLayout driven by
+    @drawable/settings_option_selector (focus → white fill, selected → white
+    selection ring, default → flat black). The old flat sheet
+    (clickable=false / focusable=false rows, D-pad-invisible) is gone.
+
+    Palette/typography: the app's Google Sans (theme) and the official Google
+    TV palette tokens in colors.xml (black/white/grey only — no new colours).
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/settings_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/lb_bg"
-    android:orientation="vertical"
-    android:paddingStart="48dp"
-    android:paddingTop="24dp"
-    android:paddingEnd="48dp"
-    android:paddingBottom="24dp">
+    android:orientation="horizontal">
 
-    <!-- header: Back + title -->
+    <!-- ══════════════════════════ LEFT: navigation rail ══════════════════════════ -->
     <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <ImageView
-            android:id="@+id/settings_back"
-            android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:background="@drawable/settings_row_bg"
-            android:clickable="true"
-            android:contentDescription="@string/settings_back"
-            android:focusable="true"
-            android:padding="12dp"
-            android:src="@drawable/icon_back" />
+        android:layout_width="@dimen/st_rail_width"
+        android:layout_height="match_parent"
+        android:gravity="bottom"
+        android:orientation="vertical"
+        android:padding="@dimen/st_rail_pad">
 
         <TextView
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="20dp"
-            android:layout_weight="1"
-            android:singleLine="true"
-            android:text="@string/settings_title"
+            android:layout_marginBottom="@dimen/st_rail_pad"
+            android:text="@string/settings_rail_title"
             android:textColor="@color/lb_text_primary"
-            android:textSize="@dimen/settings_header"
+            android:textSize="@dimen/st_panel_title"
             android:textStyle="bold" />
+
+        <!-- Home screen -->
+        <LinearLayout
+            android:id="@+id/settings_rail_home"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/st_rail_row_h"
+            android:layout_marginBottom="@dimen/st_rail_row_gap"
+            android:background="@drawable/settings_option_selector"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="@dimen/card_pad"
+            android:paddingRight="@dimen/card_pad">
+
+            <ImageView
+                android:layout_width="@dimen/st_rail_icon"
+                android:layout_height="@dimen/st_rail_icon"
+                android:contentDescription="@null"
+                android:src="@drawable/rail_icon_home" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="@dimen/st_rail_icon_gap"
+                android:text="@string/settings_cat_home"
+                android:textColor="@color/lb_row_text"
+                android:textSize="@dimen/st_rail_text" />
+        </LinearLayout>
+
+        <!-- All Apps -->
+        <LinearLayout
+            android:id="@+id/settings_rail_apps"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/st_rail_row_h"
+            android:layout_marginBottom="@dimen/st_rail_row_gap"
+            android:background="@drawable/settings_option_selector"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="@dimen/card_pad"
+            android:paddingRight="@dimen/card_pad">
+
+            <ImageView
+                android:layout_width="@dimen/st_rail_icon"
+                android:layout_height="@dimen/st_rail_icon"
+                android:contentDescription="@null"
+                android:src="@drawable/rail_icon_apps" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="@dimen/st_rail_icon_gap"
+                android:text="@string/settings_cat_apps"
+                android:textColor="@color/lb_row_text"
+                android:textSize="@dimen/st_rail_text" />
+        </LinearLayout>
+
+        <!-- Clock & time -->
+        <LinearLayout
+            android:id="@+id/settings_rail_clock"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/st_rail_row_h"
+            android:layout_marginBottom="@dimen/st_rail_row_gap"
+            android:background="@drawable/settings_option_selector"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="@dimen/card_pad"
+            android:paddingRight="@dimen/card_pad">
+
+            <ImageView
+                android:layout_width="@dimen/st_rail_icon"
+                android:layout_height="@dimen/st_rail_icon"
+                android:contentDescription="@null"
+                android:src="@drawable/rail_icon_clock" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="@dimen/st_rail_icon_gap"
+                android:text="@string/settings_cat_clock"
+                android:textColor="@color/lb_row_text"
+                android:textSize="@dimen/st_rail_text" />
+        </LinearLayout>
+
+        <!-- YouTube -->
+        <LinearLayout
+            android:id="@+id/settings_rail_youtube"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/st_rail_row_h"
+            android:layout_marginBottom="@dimen/st_rail_row_gap"
+            android:background="@drawable/settings_option_selector"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="@dimen/card_pad"
+            android:paddingRight="@dimen/card_pad">
+
+            <ImageView
+                android:layout_width="@dimen/st_rail_icon"
+                android:layout_height="@dimen/st_rail_icon"
+                android:contentDescription="@null"
+                android:src="@drawable/rail_icon_play" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="@dimen/st_rail_icon_gap"
+                android:text="@string/settings_cat_youtube"
+                android:textColor="@color/lb_row_text"
+                android:textSize="@dimen/st_rail_text" />
+        </LinearLayout>
+
+        <!-- About -->
+        <LinearLayout
+            android:id="@+id/settings_rail_about"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/st_rail_row_h"
+            android:background="@drawable/settings_option_selector"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="@dimen/card_pad"
+            android:paddingRight="@dimen/card_pad">
+
+            <ImageView
+                android:layout_width="@dimen/st_rail_icon"
+                android:layout_height="@dimen/st_rail_icon"
+                android:contentDescription="@null"
+                android:src="@drawable/rail_icon_info" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="@dimen/st_rail_icon_gap"
+                android:text="@string/settings_cat_about"
+                android:textColor="@color/lb_row_text"
+                android:textSize="@dimen/st_rail_text" />
+        </LinearLayout>
     </LinearLayout>
 
+    <!-- rail | detail divider -->
     <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:layout_marginTop="16dp"
-        android:layout_marginBottom="12dp"
+        android:layout_width="1dp"
+        android:layout_height="match_parent"
         android:background="@color/lb_border" />
 
-    <!-- current home status (info row) -->
-    <TextView
-        android:id="@+id/settings_row_home_status"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="8dp"
-        android:background="@drawable/settings_row_bg"
-        android:focusable="true"
-        android:minHeight="@dimen/settings_row_min"
-        android:gravity="center_vertical"
-        android:padding="@dimen/settings_pad"
-        android:singleLine="true"
-        android:textColor="@color/lb_row_text"
-        android:textSize="@dimen/settings_label" />
+    <!-- ══════════════════════════ RIGHT: detail pane ══════════════════════════ -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="bottom"
+        android:orientation="vertical"
+        android:padding="@dimen/st_detail_pad">
 
-    <!-- make Launch Box the home -->
-    <TextView
-        android:id="@+id/settings_row_make_home"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="8dp"
-        android:background="@drawable/settings_row_bg"
-        android:clickable="true"
-        android:focusable="true"
-        android:minHeight="@dimen/settings_row_min"
-        android:gravity="center_vertical"
-        android:padding="@dimen/settings_pad"
-        android:text="@string/settings_make_home"
-        android:textColor="@color/lb_row_text"
-        android:textSize="@dimen/settings_label" />
+        <!-- ── Panel: Home screen ─────────────────────────────────────────── -->
+        <LinearLayout
+            android:id="@+id/panel_home"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
 
-    <!-- revert to Google TV -->
-    <TextView
-        android:id="@+id/settings_row_revert"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="8dp"
-        android:background="@drawable/settings_row_bg"
-        android:clickable="true"
-        android:focusable="true"
-        android:minHeight="@dimen/settings_row_min"
-        android:gravity="center_vertical"
-        android:padding="@dimen/settings_pad"
-        android:text="@string/settings_revert"
-        android:textColor="@color/lb_row_text"
-        android:textSize="@dimen/settings_label" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/st_panel_title_gap"
+                android:text="@string/settings_cat_home"
+                android:textColor="@color/lb_text_primary"
+                android:textSize="@dimen/st_panel_title"
+                android:textStyle="bold" />
 
-    <!-- open the stock Google TV system settings app: permanent in-app escape hatch
-         (Wi-Fi, accounts, developer options) — reachable even when Launch Box is home -->
-    <TextView
-        android:id="@+id/settings_row_system"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="16dp"
-        android:background="@drawable/settings_row_bg"
-        android:clickable="true"
-        android:focusable="true"
-        android:minHeight="@dimen/settings_row_min"
-        android:gravity="center_vertical"
-        android:padding="@dimen/settings_pad"
-        android:text="@string/settings_launch_system"
-        android:textColor="@color/lb_row_text"
-        android:textSize="@dimen/settings_label" />
+            <TextView
+                android:id="@+id/settings_row_home_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/st_panel_title_gap"
+                android:clickable="false"
+                android:focusable="false"
+                android:paddingLeft="@dimen/card_pad"
+                android:paddingRight="@dimen/card_pad"
+                android:textColor="@color/lb_text_secondary"
+                android:textSize="@dimen/st_option_sub" />
 
-    <!-- YouTube ribbon status (info row; text set by SettingsActivity.refreshYouTube) -->
-    <TextView
-        android:id="@+id/settings_row_youtube"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@drawable/settings_row_bg"
-        android:clickable="false"
-        android:focusable="false"
-        android:minHeight="@dimen/settings_row_min"
-        android:gravity="center_vertical"
-        android:padding="@dimen/settings_pad"
-        android:text="@string/settings_youtube"
-        android:textColor="@color/lb_row_text_secondary"
-        android:textSize="@dimen/settings_label" />
+            <LinearLayout
+                android:id="@+id/settings_row_make_home"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/st_option_h"
+                android:background="@drawable/settings_option_selector"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingLeft="@dimen/card_pad"
+                android:paddingRight="@dimen/card_pad">
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="12dp"
-        android:background="@color/lb_border" />
+                <ImageView
+                    android:layout_width="@dimen/st_option_icon"
+                    android:layout_height="@dimen/st_option_icon"
+                    android:contentDescription="@null"
+                    android:src="@drawable/rail_icon_home" />
 
-    <!-- about -->
-    <TextView
-        android:id="@+id/settings_row_about"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@drawable/settings_row_bg"
-        android:focusable="true"
-        android:gravity="center_vertical"
-        android:padding="@dimen/settings_pad"
-        android:text="@string/settings_about"
-        android:textColor="@color/lb_row_text_secondary"
-        android:textSize="@dimen/settings_sub" />
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="@dimen/st_option_icon_gap"
+                    android:layout_weight="1"
+                    android:text="@string/settings_make_home"
+                    android:textColor="@color/lb_row_text"
+                    android:textSize="@dimen/st_option_text" />
+            </LinearLayout>
 
-    <Space
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
+            <LinearLayout
+                android:id="@+id/settings_row_revert"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/st_option_h"
+                android:layout_marginTop="@dimen/st_option_gap"
+                android:background="@drawable/settings_option_selector"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingLeft="@dimen/card_pad"
+                android:paddingRight="@dimen/card_pad">
+
+                <ImageView
+                    android:layout_width="@dimen/st_option_icon"
+                    android:layout_height="@dimen/st_option_icon"
+                    android:contentDescription="@null"
+                    android:src="@drawable/rail_icon_tv" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="@dimen/st_option_icon_gap"
+                    android:layout_weight="1"
+                    android:text="@string/settings_revert"
+                    android:textColor="@color/lb_row_text"
+                    android:textSize="@dimen/st_option_text" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- ── Panel: All Apps ────────────────────────────────────────────── -->
+        <LinearLayout
+            android:id="@+id/panel_apps"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/st_panel_title_gap"
+                android:text="@string/settings_cat_apps"
+                android:textColor="@color/lb_text_primary"
+                android:textSize="@dimen/st_panel_title"
+                android:textStyle="bold" />
+
+            <!-- Matrix mode option -->
+            <LinearLayout
+                android:id="@+id/settings_row_mode_matrix"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/st_option_h"
+                android:background="@drawable/settings_option_selector"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingLeft="@dimen/card_pad"
+                android:paddingRight="@dimen/card_pad">
+
+                <ImageView
+                    android:layout_width="@dimen/st_option_icon"
+                    android:layout_height="@dimen/st_option_icon"
+                    android:contentDescription="@null"
+                    android:src="@drawable/rail_icon_apps" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="@dimen/st_option_icon_gap"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_mode_matrix"
+                        android:textColor="@color/lb_row_text"
+                        android:textSize="@dimen/st_option_text" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/caption_gap"
+                        android:text="@string/settings_mode_matrix_sub"
+                        android:textColor="@color/lb_text_secondary"
+                        android:textSize="@dimen/st_option_sub" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/settings_tag_matrix"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="@dimen/st_option_icon_gap"
+                    android:background="@drawable/settings_selected_tag"
+                    android:paddingLeft="@dimen/st_tag_pad_h"
+                    android:paddingTop="@dimen/st_tag_pad_v"
+                    android:paddingRight="@dimen/st_tag_pad_h"
+                    android:paddingBottom="@dimen/st_tag_pad_v"
+                    android:text="@string/settings_selected"
+                    android:textColor="@color/gtv_black"
+                    android:textSize="@dimen/st_tag_text"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <!-- Single-row mode option -->
+            <LinearLayout
+                android:id="@+id/settings_row_mode_single"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/st_option_h"
+                android:layout_marginTop="@dimen/st_option_gap"
+                android:background="@drawable/settings_option_selector"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingLeft="@dimen/card_pad"
+                android:paddingRight="@dimen/card_pad">
+
+                <ImageView
+                    android:layout_width="@dimen/st_option_icon"
+                    android:layout_height="@dimen/st_option_icon"
+                    android:contentDescription="@null"
+                    android:src="@drawable/rail_icon_shelf" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="@dimen/st_option_icon_gap"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_mode_single"
+                        android:textColor="@color/lb_row_text"
+                        android:textSize="@dimen/st_option_text" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/caption_gap"
+                        android:text="@string/settings_mode_single_sub"
+                        android:textColor="@color/lb_text_secondary"
+                        android:textSize="@dimen/st_option_sub" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/settings_tag_single"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="@dimen/st_option_icon_gap"
+                    android:background="@drawable/settings_selected_tag"
+                    android:paddingLeft="@dimen/st_tag_pad_h"
+                    android:paddingTop="@dimen/st_tag_pad_v"
+                    android:paddingRight="@dimen/st_tag_pad_h"
+                    android:paddingBottom="@dimen/st_tag_pad_v"
+                    android:text="@string/settings_selected"
+                    android:textColor="@color/gtv_black"
+                    android:textSize="@dimen/st_tag_text"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- ── Panel: Clock & time ────────────────────────────────────────── -->
+        <LinearLayout
+            android:id="@+id/panel_clock"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/st_panel_title_gap"
+                android:text="@string/settings_cat_clock"
+                android:textColor="@color/lb_text_primary"
+                android:textSize="@dimen/st_panel_title"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/settings_row_clock_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/st_panel_title_gap"
+                android:clickable="false"
+                android:focusable="false"
+                android:paddingLeft="@dimen/card_pad"
+                android:paddingRight="@dimen/card_pad"
+                android:textColor="@color/lb_text_secondary"
+                android:textSize="@dimen/st_option_sub" />
+
+            <TextView
+                android:id="@+id/settings_row_clock_hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/st_panel_title_gap"
+                android:clickable="false"
+                android:focusable="false"
+                android:paddingLeft="@dimen/card_pad"
+                android:paddingRight="@dimen/card_pad"
+                android:text="@string/settings_clock_hint"
+                android:textColor="@color/lb_text_secondary"
+                android:textSize="@dimen/st_option_sub" />
+
+            <LinearLayout
+                android:id="@+id/settings_row_clock_system"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/st_option_h"
+                android:background="@drawable/settings_option_selector"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingLeft="@dimen/card_pad"
+                android:paddingRight="@dimen/card_pad">
+
+                <ImageView
+                    android:layout_width="@dimen/st_option_icon"
+                    android:layout_height="@dimen/st_option_icon"
+                    android:contentDescription="@null"
+                    android:src="@drawable/rail_icon_gear" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="@dimen/st_option_icon_gap"
+                    android:layout_weight="1"
+                    android:text="@string/settings_clock_open_system"
+                    android:textColor="@color/lb_row_text"
+                    android:textSize="@dimen/st_option_text" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- ── Panel: YouTube ─────────────────────────────────────────────── -->
+        <LinearLayout
+            android:id="@+id/panel_youtube"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/st_panel_title_gap"
+                android:text="@string/settings_cat_youtube"
+                android:textColor="@color/lb_text_primary"
+                android:textSize="@dimen/st_panel_title"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/settings_row_youtube"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clickable="false"
+                android:focusable="false"
+                android:paddingLeft="@dimen/card_pad"
+                android:paddingRight="@dimen/card_pad"
+                android:textColor="@color/lb_text_secondary"
+                android:textSize="@dimen/st_option_sub" />
+        </LinearLayout>
+
+        <!-- ── Panel: About ───────────────────────────────────────────────── -->
+        <LinearLayout
+            android:id="@+id/panel_about"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/st_panel_title_gap"
+                android:text="@string/settings_cat_about"
+                android:textColor="@color/lb_text_primary"
+                android:textSize="@dimen/st_panel_title"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/settings_row_about"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/st_panel_title_gap"
+                android:clickable="false"
+                android:focusable="false"
+                android:paddingLeft="@dimen/card_pad"
+                android:paddingRight="@dimen/card_pad"
+                android:text="@string/settings_about"
+                android:textColor="@color/lb_text_secondary"
+                android:textSize="@dimen/st_option_sub" />
+
+            <LinearLayout
+                android:id="@+id/settings_row_system"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/st_option_h"
+                android:background="@drawable/settings_option_selector"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingLeft="@dimen/card_pad"
+                android:paddingRight="@dimen/card_pad">
+
+                <ImageView
+                    android:layout_width="@dimen/st_option_icon"
+                    android:layout_height="@dimen/st_option_icon"
+                    android:contentDescription="@null"
+                    android:src="@drawable/rail_icon_gear" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="@dimen/st_option_icon_gap"
+                    android:layout_weight="1"
+                    android:text="@string/settings_launch_system"
+                    android:textColor="@color/lb_row_text"
+                    android:textSize="@dimen/st_option_text" />
+            </LinearLayout>
+        </LinearLayout>
+
+    </LinearLayout>
 </LinearLayout>

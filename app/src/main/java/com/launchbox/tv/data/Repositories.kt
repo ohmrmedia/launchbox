@@ -25,6 +25,16 @@ interface AppsRepository {
      * stubs keep the Phase-2 semantics (always true = "claimed").
      */
     fun launchSafe(app: AppEntry): Boolean = true
+
+    /**
+     * Phase-5: every installed app ordered most-recently-opened (left) to
+     * least-recently-opened (right), from the OS usage stats. When the Usage
+     * Access permission (`PACKAGE_USAGE_STATS`) is not yet granted or the stats
+     * come back empty, falls back to [loadApps]' alphabetical order — the grid
+     * always shows the full list, never a subset. Defaulting to [loadApps] keeps
+     * the Phase-2/3 stubs (and any other impl) source-compatible.
+     */
+    fun loadAppsByRecency(): List<AppEntry> = loadApps()
 }
 
 /** The user's favorite apps: row 1 (plus two fixed tiles appended by the UI). */

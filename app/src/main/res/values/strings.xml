@@ -58,6 +58,9 @@
     <string name="settings_home_value_unknown">Unknown</string>
     <string name="settings_make_home">Make Launch Box the home screen</string>
     <string name="settings_revert">Revert to Google TV</string>
+    <string name="settings_all_apps">All Apps layout</string>
+    <string name="settings_mode_matrix">Matrix — 6 per row</string>
+    <string name="settings_mode_single">Single row — bottom shelf</string>
     <string name="settings_launch_system">Open Google Settings</string>
     <string name="toast_system_settings_unavailable">Couldn\'t open system settings on this device</string>
     <string name="settings_youtube">YouTube ribbon — recently uploaded</string>
@@ -66,4 +69,19 @@
     <string name="settings_state_off">off</string>
     <string name="settings_state_nokey">on (no API key — add launchbox_prefs/youtube_api_key)</string>
     <string name="settings_about">About — Launch Box v0.1.0 • build 1 • com.launchbox.tv</string>
+    <!-- settings two-pane (Google TV style) -->
+    <string name="settings_cat_home">Home screen</string>
+    <string name="settings_cat_apps">All Apps</string>
+    <string name="settings_cat_clock">Clock &amp; time</string>
+    <string name="settings_cat_youtube">YouTube</string>
+    <string name="settings_cat_about">About</string>
+    <string name="settings_selected">Selected</string>
+    <string name="settings_mode_matrix_sub">6 tiles per row</string>
+    <string name="settings_mode_single_sub">Recency row along the bottom</string>
+    <string name="settings_clock_hint">Follows the system time-format setting</string>
+    <string name="settings_rail_title">Settings</string>
+    <string name="settings_clock_status">Time format — %1$s</string>
+    <string name="settings_clock_value_12h">12-hour</string>
+    <string name="settings_clock_value_24h">24-hour</string>
+    <string name="settings_clock_open_system">Open system date &amp; time</string>
 </resources>

@@ -16,7 +16,12 @@ data class AppEntry(
     val packageName: String,
     val displayName: String,
     val iconDrawableOrUrl: Any? = null,
-    val source: String
+    val source: String,
+    /** Explicit "pkg/activity" launch component for launchable apps that have
+     *  no resolvable package launch intent (TV-only apps whose activity
+     *  declares only CATEGORY_LEANBACK_LAUNCHER). null → resolve by package
+     *  name as before. */
+    val launchTarget: String? = null
 )
 
 /**

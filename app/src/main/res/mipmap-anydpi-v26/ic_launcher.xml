@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Launch Box adaptive launcher icon (API 26+). Solid Google-TV brand-blue
+    background + the briefcase/play glyph as foreground. This is what shows in
+    the Google TV "Your apps" shelf on the box.
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/android/apk/res/android">
+    <background android:drawable="@color/gtv_blue_500" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>

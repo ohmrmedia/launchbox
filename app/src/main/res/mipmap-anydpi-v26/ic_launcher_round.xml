@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Round variant of the adaptive icon (API 26+). Same as ic_launcher; the
+     launcher masks it to a circle. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/android/apk/res/android">
+    <background android:drawable="@color/gtv_blue_500" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>

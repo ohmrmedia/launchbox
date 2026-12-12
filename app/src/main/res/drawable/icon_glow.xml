@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Focus glow behind an icon tile: a soft white halo diffusing outward to
+     transparent. It sits in a FrameLayout slightly larger than the icon so the
+     halo extends beyond the icon edge without affecting layout. Alpha is
+     animated 0->1 by the ribbon/app presenters on focus; never static. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <gradient
+        android:type="radial"
+        android:gradientRadius="50%"
+        android:startColor="#B3FFFFFF"
+        android:centerColor="#4DFFFFFF"
+        android:endColor="#00FFFFFF" />
+</shape>

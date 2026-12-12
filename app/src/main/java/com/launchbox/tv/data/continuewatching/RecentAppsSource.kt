@@ -60,27 +60,47 @@ internal class RecentAppsSource(private val context: Context) {
         val pm = context.packageManager
         val sessions = HashMap<String, Session>()
 
-        var fgPending: Pair<String, Long>? = null // (package, MOVE_TO_FOREGROUND timestamp)
+        // Two platform event families: older builds emit MOVE_TO_FOREGROUND /
+        // MOVE_TO_BACKGROUND, but Android 13+/14 boxes (Google Free Play / Free
+        // TV) emit the finer-grained ACTIVITY_RESUMED / ACTIVITY_STOPPED pair —
+        // and no MOVE_TO_* events at all, which is why reading only the old pair
+        // produced an empty list and a vanished Continue row on exactly those
+        // boxes. Accept both. ACTIVITY_PAUSED is transient (in-app navigation)
+        // and deliberately ignored; ACTIVITY_STOPPED is the definitive
+        // "app left the foreground" signal.
+        val openSession = HashMap<String, Long>() // pkg -> foreground start ts
         val iter = usm.queryEvents(start, now)
         val ev = UsageEvents.Event()
         while (iter.hasNextEvent()) {
             iter.getNextEvent(ev)
+            val p = ev.packageName
             when (ev.eventType) {
-                UsageEvents.Event.MOVE_TO_FOREGROUND -> {
-                    val s = sessions.getOrPut(ev.packageName) { Session() }
-                    if (ev.timeStamp > s.lastForeground) s.lastForeground = ev.timeStamp
-                    fgPending = ev.packageName to ev.timeStamp
-                }
-                UsageEvents.Event.MOVE_TO_BACKGROUND -> {
-                    val p = fgPending
-                    if (p != null && p.first == ev.packageName && ev.timeStamp > p.second) {
-                        val s = sessions.getOrPut(ev.packageName) { Session() }
-                        s.duration = ev.timeStamp - p.second
-                        s.endedAt = ev.timeStamp
+                UsageEvents.Event.MOVE_TO_FOREGROUND,
+                UsageEvents.Event.ACTIVITY_RESUMED -> {
+                    // A new foreground app closes any other app's dangling session.
+                    for (other in openSession.keys.toList()) {
+                        if (other != p) {
+                            val begin = openSession.remove(other)
+                            if (begin != null) commit(sessions, other, begin, ev.timeStamp)
+                        }
                     }
-                    fgPending = null
+                    val s = sessions.getOrPut(p) { Session() }
+                    if (ev.timeStamp > s.lastForeground) s.lastForeground = ev.timeStamp
+                    // First foreground in the burst opens the session; later
+                    // RESUMEDs (detail screens) keep the original start.
+                    openSession[p] = openSession[p] ?: ev.timeStamp
+                }
+                UsageEvents.Event.MOVE_TO_BACKGROUND,
+                UsageEvents.Event.ACTIVITY_STOPPED -> {
+                    val begin = openSession.remove(p)
+                    if (begin != null) commit(sessions, p, begin, ev.timeStamp)
                 }
             }
+        }
+        // Still in the foreground at the window's end: close with `now`.
+        for (p in openSession.keys.toList()) {
+            val begin = openSession.remove(p)
+            if (begin != null) commit(sessions, p, begin, now)
         }
 
         val myPkg = context.packageName
@@ -113,6 +133,20 @@ internal class RecentAppsSource(private val context: Context) {
             }
     }
 
+    /** Folds a finished [begin, end] foreground interval into [sessions]. */
+    private fun commit(
+        sessions: HashMap<String, Session>,
+        pkg: String,
+        begin: Long,
+        end: Long,
+    ) {
+        if (end <= begin) return
+        val s = sessions.getOrPut(pkg) { Session() }
+        val dur = end - begin
+        if (dur > s.duration) s.duration = dur
+        if (end > s.endedAt) s.endedAt = end
+    }
+
     private fun appLabel(pm: PackageManager, pkg: String): String? = try {
         pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
     } catch (e: PackageManager.NameNotFoundException) {
@@ -135,15 +169,23 @@ internal class RecentAppsSource(private val context: Context) {
     }
 
     private companion object {
-        const val RIBBON_MAX_ITEMS = 8
         const val WINDOW_DAYS = 14
-        const val MIN_SESSION_MIN = 3L
+        /** Ribbon max items. */
+        const val RIBBON_MAX_ITEMS = 8
+        /** Sessions shorter than this still appear, just without a "N min" label. */
+        const val MIN_SESSION_MIN = 3
+        /** Launcher / settings / GMS packages never belong in the ribbon. */
         val EXCLUDED_PACKAGES = setOf(
             "com.android.tv.settings",
             "com.google.android.tv.settings",
             "com.android.settings",
             "com.google.android.gms",
-            "com.google.android.gms.tv"
+            "com.google.android.gms.tv",
+            // The system launcher RESUMEs on every app return (ACTIVITY_RESUMED
+            // flood); it is the UI itself, not a watched app.
+            "com.google.android.apps.tv.launcherx",
+            "com.android.tv",
+            "com.google.android.tv"
         )
     }
 
