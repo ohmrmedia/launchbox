@@ -7,22 +7,20 @@ import com.launchbox.tv.data.YouTubeRepository
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 
 /**
- * Phase-3 REAL [YouTubeRepository] backed by the YouTube Data API v3.
+ * Phase-6 REAL [YouTubeRepository] backed by the YouTube Data API v3.
  *
- * Flow (per channel id from [YouTubeConfig.channels]):
- *   1. GET /channels?part=contentDetails&id=<UC…>          -> uploads playlist id
- *   2. GET /playlistItems?part=snippet,contentDetails
- *      &playlistId=<UU…>&maxResults=<N>                     -> newest video ids/titles
+ * Per configured channel id:
+ *   1. GET /channels?part=contentDetails&id=<UC…> → uploads playlist id
+ *   2. GET /playlistItems?part=snippet,contentDetails → newest video ids
  *
- * Contract (frozen): [loadVideos] NEVER throws — any network/JSON/auth failure
- * degrades to an empty list and the ribbon row simply stays hidden.
- * The key is user-supplied at runtime ([YouTubeConfig.hasKey] gates exposure);
- * no key is baked into the binary.
+ * No channels configured: GET /videos?chart=mostPopular (trending fallback).
  *
- * Dependency-free: raw [HttpURLConnection] (project has no OkHttp/Coroutines),
- * single 8-second timeouts, 12-item cap enforced server-side via maxResults.
+ * [loadVideos] NEVER throws — any network/JSON/auth failure degrades to an
+ * empty list and the ribbon stays hidden. The key is user-supplied
+ * ([YouTubeConfig.hasKey]); none is baked into the binary.
  */
 class YouTubeRepositoryImpl(private val context: Context) : YouTubeRepository {
 
@@ -32,28 +30,28 @@ class YouTubeRepositoryImpl(private val context: Context) : YouTubeRepository {
         if (!hasKey()) return emptyList()
         val key = YouTubeConfig.apiKey(context)
         val channels = YouTubeConfig.channels(context)
-        if (channels.isEmpty()) {
-            // No channel configured: nothing authoritative to rank. The ribbon
-            // stays hidden rather than serving an unranked "trending" grab.
-            Log.d(TAG, "No channels configured; skipping")
-            return emptyList()
+        return if (channels.isEmpty()) {
+            loadTrending(key, maxItems)
+        } else {
+            loadChannels(channels, key, maxItems)
         }
+    }
 
+    private fun loadChannels(channels: List<String>, key: String, maxItems: Int): List<YouTubeCard> {
         val cards = mutableListOf<YouTubeCard>()
         val seen = mutableSetOf<String>()
         val perChannel = ceilDiv(maxItems, channels.size).coerceAtLeast(3L)
-
         for (channel in channels) {
             try {
                 val uploadsPlaylist = uploadsPlaylistId(channel, key) ?: continue
                 for (item in fetchPlaylistItems(uploadsPlaylist, perChannel, key)) {
-                    val videoId = item.optString("videoId")
-                    if (videoId.isBlank()) continue
-                    if (!seen.add(videoId)) continue
+                    val videoId = videoIdOf(item)
+                    if (videoId.isBlank() || !seen.add(videoId)) continue
                     val snippet = item.optJSONObject("snippet")
                     val title = snippet?.optString("title")?.takeIf { it.isNotBlank() } ?: "Untitled"
-                    val thumbnail = if (snippet != null) thumbnailUrl(snippet) else null
-                    cards.add(YouTubeCard(videoId, title, channel, thumbnail))
+                    val channelTitle = snippet?.optString("channelTitle")?.takeIf { it.isNotBlank() }
+                        ?: channel
+                    cards.add(YouTubeCard(videoId, title, channelTitle, snippet?.let { thumbnailUrl(it) }))
                     if (cards.size >= maxItems) return cards
                 }
             } catch (e: Exception) {
@@ -63,21 +61,41 @@ class YouTubeRepositoryImpl(private val context: Context) : YouTubeRepository {
         return cards
     }
 
-    /** /channels -> contentDetails.relatedPlaylists.uploads */
+    private fun loadTrending(key: String, maxItems: Int): List<YouTubeCard> {
+        val region = Locale.getDefault().country.takeIf { it.length == 2 } ?: "US"
+        val json = getJson(
+            "https://www.googleapis.com/youtube/v3/videos?part=snippet" +
+                "&chart=mostPopular&maxResults=$maxItems&regionCode=$region&key=$key"
+        ) ?: return emptyList()
+        val arr = json.optJSONArray("items") ?: return emptyList()
+        val cards = mutableListOf<YouTubeCard>()
+        for (i in 0 until arr.length()) {
+            val item = arr.optJSONObject(i) ?: continue
+            val videoId = item.optString("id").takeIf { it.isNotBlank() } ?: continue
+            val snippet = item.optJSONObject("snippet")
+            val title = snippet?.optString("title")?.takeIf { it.isNotBlank() } ?: "Untitled"
+            val channel = snippet?.optString("channelTitle")?.takeIf { it.isNotBlank() } ?: "YouTube"
+            cards.add(YouTubeCard(videoId, title, channel, snippet?.let { thumbnailUrl(it) }))
+        }
+        return cards
+    }
+
     private fun uploadsPlaylistId(channelId: String, key: String): String? =
         getJson(
             "https://www.googleapis.com/youtube/v3/channels?part=contentDetails&id=$channelId&key=$key"
-        )?.optJSONObject("contentDetails")
+        )?.optJSONArray("items")
+            ?.optJSONObject(0)
+            ?.optJSONObject("contentDetails")
             ?.optJSONObject("relatedPlaylists")
             ?.optString("uploads")
             ?.takeIf { it.isNotBlank() }
 
-    private fun fetchPlaylistItems(playlistId: String, maxResults: Long, key: String): List<org.json.JSONObject> {
+    private fun fetchPlaylistItems(playlistId: String, maxResults: Long, key: String): List<JSONObject> {
         val json = getJson(
             "https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails" +
                 "&playlistId=$playlistId&maxResults=$maxResults&key=$key"
         ) ?: return emptyList()
-        val items = mutableListOf<org.json.JSONObject>()
+        val items = mutableListOf<JSONObject>()
         val arr = json.optJSONArray("items") ?: return items
         for (i in 0 until arr.length()) {
             arr.optJSONObject(i)?.let { items.add(it) }
@@ -85,14 +103,25 @@ class YouTubeRepositoryImpl(private val context: Context) : YouTubeRepository {
         return items
     }
 
-    private fun thumbnailUrl(snippet: org.json.JSONObject): String? {
-        val thumbs = snippet.optJSONObject("thumbnails") ?: return null
-        return thumbs.optString("high").takeIf { it.isNotBlank() }
-            ?: thumbs.optString("medium").takeIf { it.isNotBlank() }
-            ?: thumbs.optString("default").takeIf { it.isNotBlank() }
+    private fun videoIdOf(item: JSONObject): String {
+        val fromDetails = item.optJSONObject("contentDetails")?.optString("videoId").orEmpty()
+        if (fromDetails.isNotBlank()) return fromDetails
+        val fromSnippet = item.optJSONObject("snippet")
+            ?.optJSONObject("resourceId")
+            ?.optString("videoId")
+            .orEmpty()
+        if (fromSnippet.isNotBlank()) return fromSnippet
+        return item.optString("videoId")
     }
 
-    /* ---------------- transport ---------------- */
+    private fun thumbnailUrl(snippet: JSONObject): String? {
+        val thumbs = snippet.optJSONObject("thumbnails") ?: return null
+        for (name in arrayOf("high", "medium", "default")) {
+            val url = thumbs.optJSONObject(name)?.optString("url")?.takeIf { it.isNotBlank() }
+            if (url != null) return url
+        }
+        return null
+    }
 
     private fun getJson(url: String): JSONObject? {
         var conn: HttpURLConnection? = null

@@ -16,6 +16,7 @@ import android.os.Process
 import android.util.Log
 import com.launchbox.tv.data.AppEntry
 import com.launchbox.tv.data.AppsRepository
+import com.launchbox.tv.data.appsettings.AppSettingsRepositoryImpl
 
 /**
  * Phase-3 REAL [AppsRepository]: enumerates the launchable apps actually
@@ -48,10 +49,24 @@ import com.launchbox.tv.data.AppsRepository
  */
 class AppsRepositoryImpl(private val context: Context) : AppsRepository {
 
+    /**
+     * Home grid: launchable apps minus hidden packages and the system
+     * launcher/settings tiles. Settings inspector uses [loadAppsForSettings].
+     */
     override fun loadApps(): List<AppEntry> {
+        val hidden = hiddenPackages()
+        return enumerateLaunchable(EXCLUDED_FROM_HOME).filter { it.packageName !in hidden }
+    }
+
+    override fun loadAppsForSettings(): List<AppEntry> =
+        enumerateLaunchable(EXCLUDED_FROM_SETTINGS)
+
+    /**
+     * Union of LAUNCHER + LEANBACK_LAUNCHER plus any installed application
+     * that still has a resolvable launch intent (sideload / TV-only).
+     */
+    private fun enumerateLaunchable(excluded: Set<String>): List<AppEntry> {
         val pm = context.packageManager
-        // Union of two single-category queries (see class KDoc for why one
-        // two-category intent is wrong). Dedupe by package below.
         val resolved: List<ResolveInfo> = try {
             val launcher = pm.queryIntentActivities(
                 Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0
@@ -62,22 +77,46 @@ class AppsRepositoryImpl(private val context: Context) : AppsRepository {
             launcher + leanback
         } catch (e: Exception) {
             Log.e(TAG, "queryIntentActivities failed; returning empty grid (UI stays up)", e)
-            return emptyList()
+            emptyList()
         }
         val entries = ArrayList<AppEntry>()
         val seen = LinkedHashSet<String>()
         for (ri in resolved) {
             val act = ri.activityInfo
             val pkg = act?.packageName ?: continue
-            if (pkg in EXCLUDED_PACKAGES) continue
-            if (!seen.add(pkg)) continue // one tile per app; keep the first match
+            if (pkg in excluded) continue
+            if (!seen.add(pkg)) continue
             launchableEntry(pm, pkg, act.name)?.let(entries::add)
+        }
+        // Sideload / packages that only show up via getInstalledApplications.
+        try {
+            for (info in pm.getInstalledApplications(0)) {
+                val pkg = info.packageName ?: continue
+                if (pkg in excluded || !seen.add(pkg)) continue
+                launchableEntry(pm, pkg, null)?.let(entries::add)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "getInstalledApplications failed; keeping intent-query set", e)
         }
         return try {
             entries.sortedBy { it.displayName.lowercase() }
         } catch (e: Exception) {
-            Log.e(TAG, "loadApps failed; returning empty grid (UI stays up)", e)
+            Log.e(TAG, "enumerateLaunchable failed; returning empty grid", e)
             emptyList()
+        }
+    }
+
+    private fun hiddenPackages(): Set<String> {
+        return try {
+            context.getSharedPreferences(AppSettingsRepositoryImpl.PREFS_FILE, Context.MODE_PRIVATE)
+                .getString(AppSettingsRepositoryImpl.KEY_HIDDEN, "")
+                .orEmpty()
+                .split(';')
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .toSet()
+        } catch (e: Exception) {
+            emptySet()
         }
     }
 
@@ -274,15 +313,13 @@ class AppsRepositoryImpl(private val context: Context) : AppsRepository {
     private companion object {
         const val TAG = "AppsRepository"
         const val SOURCE = "package_manager"
-        /** Apps that match the launcher-category query but don't belong in the
-         *  grid: ourselves (HOME), the box's stock system launcher, and TV
-         *  Settings (the ribbon already has a dedicated Settings tile). Every
-         *  other LAUNCHER/LEANBACK_LAUNCHER app the box exposes is a real app
-         *  and stays in. */
-        val EXCLUDED_PACKAGES = setOf(
+        /** Home grid: ourselves, the stock launcher, and TV Settings. */
+        val EXCLUDED_FROM_HOME = setOf(
             "com.launchbox.tv",
             "com.google.android.apps.tv.launcherx",
             "com.android.tv.settings"
         )
+        /** Settings inspector lists everything launchable except ourselves. */
+        val EXCLUDED_FROM_SETTINGS = setOf("com.launchbox.tv")
     }
 }

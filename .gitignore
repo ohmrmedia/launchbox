@@ -16,3 +16,6 @@ captures/
 # Logs & crash dumps
 *.log
 hs_err_pid*
+
+# Source 4K loops / AppleDouble dumps — not shipped. 720p copies live in media/.
+/assets/

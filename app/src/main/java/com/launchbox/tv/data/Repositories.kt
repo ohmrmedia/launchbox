@@ -35,6 +35,13 @@ interface AppsRepository {
      * the Phase-2/3 stubs (and any other impl) source-compatible.
      */
     fun loadAppsByRecency(): List<AppEntry> = loadApps()
+
+    /**
+     * Phase-6: every launchable app for the Settings inspector, including
+     * packages hidden from the home grid. Default = [loadApps] so stubs stay
+     * source-compatible.
+     */
+    fun loadAppsForSettings(): List<AppEntry> = loadApps()
 }
 
 /** The user's favorite apps: row 1 (plus two fixed tiles appended by the UI). */

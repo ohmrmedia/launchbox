@@ -26,6 +26,11 @@
          6 cols span 5*148 + 148 = 888 <= 912 -> exactly 6 uniform columns. -->
     <dimen name="tile_app_w">124dp</dimen>
     <dimen name="tile_app_h">140dp</dimen>
+    <!-- Single-row shelf: 80% icon of the matrix tile, tighter gutter, no caption. -->
+    <dimen name="tile_shelf_icon">74dp</dimen>
+    <dimen name="tile_shelf_w">86dp</dimen>
+    <dimen name="tile_shelf_h">100dp</dimen>
+    <dimen name="tile_shelf_gutter">10dp</dimen>
     <!-- continue watching cards -->
     <dimen name="cont_w">332dp</dimen>
     <dimen name="cont_h">192dp</dimen>
@@ -94,4 +99,14 @@
     <dimen name="st_tag_pad_h">14dp</dimen>
     <dimen name="st_tag_pad_v">8dp</dimen>
     <dimen name="st_tag_text">15sp</dimen>
+    <dimen name="st_app_list_w">280dp</dimen>
+    <dimen name="st_bg_thumb_w">160dp</dimen>
+    <dimen name="st_bg_thumb_h">90dp</dimen>
+    <dimen name="st_bg_thumb_gap">12dp</dimen>
+    <dimen name="st_bg_section_gap">20dp</dimen>
+    <dimen name="st_app_icon">40dp</dimen>
+    <dimen name="st_check">18sp</dimen>
+    <dimen name="st_input_h">56dp</dimen>
+    <dimen name="cont_badge">32dp</dimen>
+    <dimen name="cont_badge_inset">8dp</dimen>
 </resources>

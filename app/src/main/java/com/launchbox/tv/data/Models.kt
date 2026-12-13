@@ -36,6 +36,8 @@ data class AppEntry(
  * @property launchHint Phase-3 deep link — a package name ("com.example.x") or a
  *   view URI ("https://…"). Used by the launcher to fire a REAL launch on d-pad
  *   select. Null = no launch target; the launcher toasts a no-op instead of crashing.
+ * @property packageName Owning app, used for the Continue-Watching allowlist and
+ *   the circular logo badge. Null on the Usage Access setup card.
  */
 data class ContinueItem(
     val title: String,
@@ -43,7 +45,8 @@ data class ContinueItem(
     val sourceApp: String,
     val thumbnailUrl: String? = null,
     val resumeLabel: String? = null,
-    val launchHint: String? = null
+    val launchHint: String? = null,
+    val packageName: String? = null
 )
 
 /**

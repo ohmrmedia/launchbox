@@ -64,7 +64,8 @@ internal class TvProviderSource(private val context: Context) {
                         sourceApp = displaySource(srcPkg).ifBlank { "TV provider" },
                         thumbnailUrl = null,
                         resumeLabel = epLabel.ifBlank { "Resume" },
-                        launchHint = srcPkg
+                        launchHint = srcPkg,
+                        packageName = srcPkg?.takeIf { it.contains('.') && !it.contains(' ') }
                     )
                 )
                 if (out.size >= RIBBON_MAX_ITEMS) break
