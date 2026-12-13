@@ -24,10 +24,11 @@
 
     <!-- onboarding -->
     <string name="onboarding_headline">Make Launch Box your home screen?</string>
-    <string name="onboarding_body">Launch Box becomes the first screen when the box boots. You can always switch back from Settings.</string>
+    <string name="onboarding_body">Launch Box opens at boot and when you press Home. Android asks once to confirm. You can switch back from Settings.</string>
     <string name="onboarding_yes">Use Launch Box</string>
     <string name="onboarding_no">Not now</string>
-    <string name="toast_home_request_sent">Follow the system prompt to confirm.</string>
+    <string name="toast_home_request_sent">Confirm Launch Box as home on the next screen — Android requires it once.</string>
+    <string name="toast_home_role_unavailable">This box cannot assign home automatically.</string>
     <string name="toast_home_pick">Pick Launch Box as Home in the system screen</string>
     <string name="toast_home_manual">Open Settings → Home app and pick Launch Box</string>
 
@@ -42,6 +43,7 @@
     <string name="toast_open_failed">Could not open %1$s</string>
     <string name="toast_home_pick_gtv">Pick Google TV as your home app on the system screen</string>
     <string name="toast_home_manual_gtv">Open Settings, Home app, then select Google TV</string>
+    <string name="toast_home_reverted">Google TV is home again</string>
     <string name="menu_google_tv">Google TV</string>
     <string name="toast_fav_added">Pinned to favorites</string>
     <string name="toast_fav_removed">Removed from favorites</string>
@@ -99,7 +101,7 @@
     <string name="settings_bg_none">None</string>
     <string name="settings_bg_downloading">Downloading %1$s…</string>
     <string name="settings_bg_ready">Background saved</string>
-    <string name="settings_bg_failed">Couldn’t download background — check the GitHub release</string>
+    <string name="settings_bg_failed">Couldn’t download that video — GitHub Releases is unreachable</string>
     <string name="settings_show_favorites">Show Favorites Row</string>
     <string name="settings_show_continue">Show Continue Watching Row</string>
     <string name="settings_show_youtube">Show YouTube Recently Uploaded</string>

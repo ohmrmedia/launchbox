@@ -105,12 +105,12 @@ class SettingsActivity : AppCompatActivity() {
         rail.forEachIndexed { i, row -> row.setOnClickListener { selectRail(i) } }
 
         findViewById<LinearLayout>(R.id.settings_row_make_home).setOnClickListener {
-            services.homeSwitcher.setHomeToLaunchBox()
+            services.homeSwitcher.setHomeToLaunchBox(this)
             prefs.edit().putInt(KEY_HOME_CHOICE, 1).apply()
             refreshHome()
         }
         findViewById<LinearLayout>(R.id.settings_row_revert).setOnClickListener {
-            services.homeSwitcher.setHomeToGoogleTv()
+            services.homeSwitcher.setHomeToGoogleTv(this)
             prefs.edit().putInt(KEY_HOME_CHOICE, 0).apply()
             refreshHome()
         }
@@ -421,9 +421,28 @@ class SettingsActivity : AppCompatActivity() {
                 refreshBackgroundPicker()
                 return@setOnClickListener
             }
-            if (BackgroundStore.isCached(this, item)) {
-                HomeBackground.set(prefs, item)
-                refreshBackgroundPicker()
+            val bundled = BackgroundStore.bundledPath(this, item) != null
+            if (BackgroundStore.isCached(this, item) || bundled) {
+                if (bundled && !BackgroundStore.isCached(this, item)) {
+                    Thread(
+                        {
+                            val ok = BackgroundStore.ensure(this, item)
+                            runOnUiThread {
+                                if (ok) {
+                                    HomeBackground.set(prefs, item)
+                                    refreshBackgroundPicker()
+                                    Toast.makeText(this, R.string.settings_bg_ready, Toast.LENGTH_SHORT).show()
+                                } else {
+                                    Toast.makeText(this, R.string.settings_bg_failed, Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        },
+                        "launchbox-bg-unpack"
+                    ).start()
+                } else {
+                    HomeBackground.set(prefs, item)
+                    refreshBackgroundPicker()
+                }
                 return@setOnClickListener
             }
             Toast.makeText(this, getString(R.string.settings_bg_downloading, item.label), Toast.LENGTH_SHORT).show()

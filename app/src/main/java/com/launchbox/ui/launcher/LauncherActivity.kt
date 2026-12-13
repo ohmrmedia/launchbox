@@ -888,7 +888,7 @@ class LauncherActivity : AppCompatActivity() {
         findViewById<View>(R.id.btn_user).setOnClickListener { toggleUserMenu() }
         // top-strip gear: direct entry into Launch Box settings (in-app escape hatch)
         findViewById<View>(R.id.btn_settings).setOnClickListener { openSettings() }
-        findViewById<View>(R.id.banner_fix).setOnClickListener { services.homeSwitcher.setHomeToLaunchBox() }
+        findViewById<View>(R.id.banner_fix).setOnClickListener { services.homeSwitcher.setHomeToLaunchBox(this) }
         wireModal()
 
         buildRows()
@@ -1580,7 +1580,7 @@ class LauncherActivity : AppCompatActivity() {
                 .putInt(KEY_HOME_CHOICE, 1)
                 .apply()
             modalOverlay.visibility = View.INVISIBLE
-            services.homeSwitcher.setHomeToLaunchBox()
+            services.homeSwitcher.setHomeToLaunchBox(this)
             Toast.makeText(this, R.string.toast_home_request_sent, Toast.LENGTH_SHORT).show()
             postHomeFocus()
         }

@@ -7,11 +7,9 @@ import org.json.JSONObject
 /**
  * Home-screen background catalog.
  *
- * Thumbs ship in the APK (`assets/backgrounds/thumbs`). Full images/videos
- * live on GitHub Releases and are downloaded on demand into
- * `files/backgrounds/`. New titles later = update [catalog.json] + upload
- * files with `scripts/publish-backgrounds.sh` — no APK rebuild required
- * once thumbs are also on the release (`thumbUrl`).
+ * Thumbs and full images ship in the APK (`assets/backgrounds/thumbs` and
+ * `assets/backgrounds/image`). Videos stay on GitHub Releases and are
+ * downloaded on demand into `files/backgrounds/`.
  */
 object HomeBackground {
 
@@ -21,7 +19,7 @@ object HomeBackground {
 
     const val BUNDLED_CATALOG = "backgrounds/catalog.json"
     const val DEFAULT_CATALOG_URL =
-        "https://raw.githubusercontent.com/ohmrmedia/launchbox/phase5-settings-ui/media/catalog.json"
+        "https://raw.githubusercontent.com/ohmrmedia/launchbox/main/media/catalog.json"
 
     enum class Kind { IMAGE, VIDEO }
 
@@ -31,7 +29,8 @@ object HomeBackground {
         val label: String,
         val thumbPath: String,
         val thumbUrl: String,
-        val url: String
+        val url: String,
+        val assetPath: String
     ) {
         val prefValue: String get() = "${kind.name.lowercase()}:$id"
         val fileName: String
@@ -95,13 +94,17 @@ object HomeBackground {
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
                 val kind = if (o.optString("kind") == "video") Kind.VIDEO else Kind.IMAGE
+                val asset = o.optString("asset", "").ifBlank {
+                    if (kind == Kind.IMAGE) "backgrounds/image/${o.getString("id")}.jpg" else ""
+                }
                 val item = Item(
                     id = o.getString("id"),
                     kind = kind,
                     label = o.getString("label"),
                     thumbPath = o.optString("thumb", ""),
                     thumbUrl = o.optString("thumbUrl", ""),
-                    url = o.getString("url")
+                    url = o.getString("url"),
+                    assetPath = asset
                 )
                 if (kind == Kind.VIDEO) vid.add(item) else img.add(item)
             }

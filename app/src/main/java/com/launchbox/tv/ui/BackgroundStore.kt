@@ -7,9 +7,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Downloads one background file into app-private storage
- * (`files/backgrounds/`). Thumbs may already be packed in assets; media is
- * fetched on demand from the catalog URL (GitHub Releases).
+ * Resolves one background file into app-private storage
+ * (`files/backgrounds/`). Images copy from APK assets; videos (and any
+ * missing image) download from the catalog URL (GitHub Releases).
  */
 object BackgroundStore {
 
@@ -24,12 +24,34 @@ object BackgroundStore {
         return f.isFile && f.length() > 0
     }
 
+    /** Asset path if this item ships in the APK; null if it must be downloaded. */
+    fun bundledPath(context: Context, item: HomeBackground.Item): String? {
+        val candidates = ArrayList<String>(2)
+        if (item.assetPath.isNotBlank()) candidates.add(item.assetPath)
+        if (item.kind == HomeBackground.Kind.IMAGE) {
+            val fallback = "backgrounds/image/${item.id}.jpg"
+            if (fallback !in candidates) candidates.add(fallback)
+        }
+        for (p in candidates) {
+            try {
+                context.assets.open(p).close()
+                return p
+            } catch (_: Exception) { }
+        }
+        return null
+    }
+
     /**
-     * Ensure [item] is on disk. Returns false on HTTP/IO failure.
-     * Safe to call off the main thread.
+     * Ensure [item] is on disk. Copies a bundled asset first, then HTTP.
+     * Returns false on HTTP/IO failure. Safe to call off the main thread.
      */
     fun ensure(context: Context, item: HomeBackground.Item): Boolean {
         if (isCached(context, item)) return true
+        val bundled = bundledPath(context, item)
+        if (bundled != null) {
+            return copyAsset(context, bundled, mediaFile(context, item))
+        }
+        if (item.url.isBlank()) return false
         return download(item.url, mediaFile(context, item), token(context))
     }
 
@@ -58,6 +80,25 @@ object BackgroundStore {
 
     fun fetchTo(url: String, dest: File, context: Context, accept: String = "*/*"): Boolean =
         download(url, dest, token(context), accept)
+
+    private fun copyAsset(context: Context, asset: String, dest: File): Boolean {
+        dest.parentFile?.mkdirs()
+        val tmp = File(dest.absolutePath + ".part")
+        return try {
+            context.assets.open(asset).use { input ->
+                FileOutputStream(tmp).use { output -> input.copyTo(output) }
+            }
+            if (tmp.length() <= 0L) {
+                tmp.delete()
+                return false
+            }
+            if (dest.exists()) dest.delete()
+            tmp.renameTo(dest)
+        } catch (_: Exception) {
+            tmp.delete()
+            false
+        }
+    }
 
     private fun token(context: Context): String? {
         val t = context.getSharedPreferences(HomeBackground.PREFS, Context.MODE_PRIVATE)

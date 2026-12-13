@@ -56,30 +56,36 @@
              attrs_manifest.xml), so aapt2 hard-errors on it. Leanback is declared the
              supported way instead: uses-feature android.software.leanback + the
              androidx.leanback library on the classpath. -->
-        <!-- Launch Box is a normal launchable app that AUTO-OPENS on TV boot
-             (see BootReceiver below). It is deliberately NOT registered as a HOME
-             activity: the physical HOME button is left to the system's OEM
-             launcher (the ONN/Droidlogic box firmware-pins HOME to it anyway).
-             LAUNCHER + LEANBACK_LAUNCHER keep it visible in the "Your apps"
-             shelf; MAIN + LAUNCHER + DEFAULT make it launchable. -->
+        <!-- LAUNCHER filters keep it on the apps shelf. HOME lives on the
+             .Home alias so Revert can disable it and Google TV becomes home
+             again without a system picker (ACTION_HOME_SETTINGS is a black
+             screen on this Google TV build). -->
         <activity
             android:name=".ui.launcher.LauncherActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/Theme.LaunchBox">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
                 <category android:name="android.intent.category.LAUNCHER" />
-                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <activity-alias
+            android:name=".Home"
+            android:enabled="true"
+            android:exported="true"
+            android:targetActivity=".ui.launcher.LauncherActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
 
-        <!-- "The app that loads on launch": when the box powers on
-             (BOOT_COMPLETED) or right after an install/upgrade (MY_PACKAGE_
-             REPLACED), BootReceiver pulls Launch Box to the front. BOOT_COMPLETED
-             is a system broadcast, so the receiver is exported and the app must
-             hold RECEIVE_BOOT_COMPLETED. This does NOT affect the HOME button. -->
+        <!-- Backup if ROLE_HOME is not yet granted: BOOT_COMPLETED /
+             MY_PACKAGE_REPLACED pull Launch Box forward when home_choice=1. -->
         <receiver
             android:name=".BootReceiver"
             android:exported="true">

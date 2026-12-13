@@ -6,13 +6,10 @@ import android.content.Intent
 import com.launchbox.tv.ui.launcher.LauncherActivity
 
 /**
- * Makes Launch Box "the app that loads on launch" **when the user has chosen
- * it on Settings → Home screen**. [home_choice] = 1 means Launch Box; 0
- * (default) means Google TV — in that case this receiver is a no-op and the
- * OEM home stays first at power-on.
- *
- * This deliberately does NOT touch the HOME button. The system's OEM launcher
- * remains the HOME destination on firmware-pinned boxes.
+ * Backup boot path when the user chose Launch Box on Settings → Home
+ * (`home_choice` = 1). Once Launch Box holds ROLE_HOME, the system already
+ * starts it at power-on and on the Home button; this still covers the
+ * window before the role is granted.
  *
  * Android 12+ background-activity-start restrictions EXEMPT the boot scenario,
  * so a FLAG_ACTIVITY_NEW_TASK launch is permitted here. The short delay lets

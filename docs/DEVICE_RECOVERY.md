@@ -27,8 +27,7 @@ the only sanctioned path.**
 From any Launch Box screen:
 
 1. D-pad to the **gear icon** (settings) → OK.
-2. **Revert to Google TV** row → OK.
-3. System "Default home app" dialog → select **Google TV / Google Home** → OK.
+2. **Revert to Google TV** row → OK. Launch Box drops its HOME alias and Google TV comes to the front. Do not use the system Home-app settings screen on this box — it is a black screen.
 
 If the picker does not list the stock launcher (it was disabled):
 
