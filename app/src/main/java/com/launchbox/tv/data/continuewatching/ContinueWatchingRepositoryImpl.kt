@@ -8,6 +8,7 @@ import android.util.Log
 import com.launchbox.tv.R
 import com.launchbox.tv.data.ContinueItem
 import com.launchbox.tv.data.ContinueWatchingRepository
+import com.launchbox.tv.data.appsettings.AppSettingsRepository
 import java.util.Locale
 
 /**
@@ -29,6 +30,7 @@ import java.util.Locale
  */
 class ContinueWatchingRepositoryImpl(
     private val context: Context,
+    private val appSettings: AppSettingsRepository? = null,
     private val tvProviderSource: () -> List<ContinueItem> = { TvProviderSource(context).loadItems() },
     private val recentAppsSource: () -> List<ContinueItem> = { RecentAppsSource(context).loadItems() },
     private val recentAppsGranted: () -> Boolean = { RecentAppsSource(context).isGranted() }
@@ -38,6 +40,7 @@ class ContinueWatchingRepositoryImpl(
         val raw =
             runCatching { tvProviderSource() }.getOrDefault(emptyList())
                 .ifEmpty { runCatching { recentAppsSource() }.getOrDefault(emptyList()) }
+                .filter { allowedOnRibbon(it) }
 
         if (raw.isNotEmpty()) {
             val dismissed = readDismissed()
@@ -85,6 +88,18 @@ class ContinueWatchingRepositoryImpl(
             }
         }
         return false
+    }
+
+    /**
+     * Setup card always passes. Everything else is opt-in via Settings →
+     * All Apps → Add to Continue Watching. Missing [packageName] cannot
+     * be allowlisted, so it is dropped.
+     */
+    private fun allowedOnRibbon(item: ContinueItem): Boolean {
+        if (item.launchHint == ContinueWatchingRepository.SETUP_LAUNCH_HINT) return true
+        val pkg = item.packageName ?: item.launchHint
+        if (pkg.isNullOrBlank()) return false
+        return appSettings?.isContinueEnabled(pkg) == true
     }
 
     // ---- internals -----------------------------------------------------------

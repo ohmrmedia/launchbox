@@ -7,11 +7,35 @@
     android:layout_height="match_parent"
     android:background="@color/lb_bg">
 
+    <!-- Bottom-most home layer: still image or looping video. Title bar,
+         app rows, and overlays sit on top. -->
+    <FrameLayout
+        android:id="@+id/home_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="false"
+        android:focusable="false">
+
+        <TextureView
+            android:id="@+id/home_bg_video"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <ImageView
+            android:id="@+id/home_bg_image"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
+    </FrameLayout>
+
     <!-- ================= MAIN SCREEN (built after splash) ================= -->
     <LinearLayout
         android:id="@+id/main_column"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:background="@android:color/transparent"
         android:orientation="vertical"
         android:visibility="gone">
 
@@ -70,6 +94,8 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:ellipsize="end"
+                android:singleLine="true"
                 android:text="@string/app_name"
                 android:textColor="@color/lb_wordmark"
                 android:textSize="24sp" />

@@ -112,7 +112,6 @@ internal class RecentAppsSource(private val context: Context) {
                     pm.getLaunchIntentForPackage(pkg) != null // only apps we can actually open
             }
             .sortedByDescending { (_, s) -> s.lastForeground }
-            .take(RIBBON_MAX_ITEMS)
             .mapNotNull { (pkg, s) ->
                 val label = appLabel(pm, pkg) ?: return@mapNotNull null
                 val watched = s.duration >= MIN_SESSION_MIN * 60L * 1000L
@@ -128,7 +127,8 @@ internal class RecentAppsSource(private val context: Context) {
                     sourceApp = label,
                     thumbnailUrl = null,
                     resumeLabel = "Resume",
-                    launchHint = pkg
+                    launchHint = pkg,
+                    packageName = pkg
                 )
             }
     }
@@ -170,8 +170,6 @@ internal class RecentAppsSource(private val context: Context) {
 
     private companion object {
         const val WINDOW_DAYS = 14
-        /** Ribbon max items. */
-        const val RIBBON_MAX_ITEMS = 8
         /** Sessions shorter than this still appear, just without a "N min" label. */
         const val MIN_SESSION_MIN = 3
         /** Launcher / settings / GMS packages never belong in the ribbon. */

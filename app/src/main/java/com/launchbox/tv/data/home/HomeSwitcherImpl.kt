@@ -19,13 +19,16 @@ const val LAUNCH_BOX_PACKAGE = "com.launchbox.tv"
 /**
  * Fallback package name of the Google TV / Android TV home launcher.
  *
- * Claimed (not yet verified) for an Onn 4K Pro Google TV build per a
- * 2026-11-29 session; evidence recording in PHASE_4.md (acceptance item 1)
- * is still pending. Older Android TV boxes ship the launcher under
+ * Verified on an Onn 4K Pro (JUSA2637002565) Google TV build, Phase 4
+ * 2026-12-06. Older Android TV boxes ship the launcher under
  * `com.google.android.apps.tv`. [HomeSwitcherImpl.setHomeToGoogleTv] resolves
  * the attached box's actual launcher at runtime and only falls back to this
  * const when that yields nothing — so this is a safety net, not a hard
  * requirement. Swap here if you target a box whose launcher is neither.
+ *
+ * Boot (what opens at power-on) is a separate concern: [com.launchbox.tv.BootReceiver]
+ * honors Settings → Home screen (`home_choice`). This class only drives the
+ * optional ROLE_HOME request. Never `pm disable-user` the stock launcher.
  */
 const val GOOGLE_TV_PACKAGE = "com.google.android.apps.tv.launcherx"
 

@@ -26,7 +26,7 @@ class FavoritesRepositoryImpl(
     override fun loadFavorites(): List<AppEntry> {
         val tokens = readTokens()
         if (tokens.isEmpty()) return emptyList()
-        val live = try { appsRepository.loadApps() } catch (e: Exception) { emptyList() }
+        val live = try { appsRepository.loadAppsForSettings() } catch (e: Exception) { emptyList() }
         val byPackage = live.associateBy { it.packageName }
         return tokens.map { token ->
             val (pkg, rememberedName) = splitToken(token)
@@ -47,7 +47,7 @@ class FavoritesRepositoryImpl(
         val next = if (idx >= 0) {
             current.toMutableList().apply { removeAt(idx) }
         } else {
-            val live = try { appsRepository.loadApps() } catch (e: Exception) { emptyList() }
+            val live = try { appsRepository.loadAppsForSettings() } catch (e: Exception) { emptyList() }
             val displayName = live.firstOrNull { it.packageName == packageName }?.displayName ?: packageName
             current + "$packageName|$displayName"
         }

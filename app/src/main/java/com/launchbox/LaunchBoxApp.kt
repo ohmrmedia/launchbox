@@ -2,6 +2,7 @@ package com.launchbox
 
 import android.app.Application
 import com.launchbox.tv.data.LaunchBoxServices
+import com.launchbox.tv.data.appsettings.AppSettingsRepositoryImpl
 import com.launchbox.tv.data.apps.AppsRepositoryImpl
 import com.launchbox.tv.data.continuewatching.ContinueWatchingRepositoryImpl
 import com.launchbox.tv.data.favorites.FavoritesRepositoryImpl
@@ -25,10 +26,13 @@ class LaunchBoxApp : Application() {
         // Phase 3: REAL implementations behind the frozen seams (stubs stay
         // in-tree for regression comparison, no longer wired).
         val apps = AppsRepositoryImpl(this)
+        val favorites = FavoritesRepositoryImpl(this, apps)
+        val appSettings = AppSettingsRepositoryImpl(this, favorites)
         LaunchBoxServices(
             apps = apps,
-            favorites = FavoritesRepositoryImpl(this, apps),
-            continueWatching = ContinueWatchingRepositoryImpl(this),
+            favorites = favorites,
+            continueWatching = ContinueWatchingRepositoryImpl(this, appSettings),
+            appSettings = appSettings,
             homeSwitcher = HomeSwitcherImpl(this),
             intentResolver = IntentResolverImpl(this),
             // Key is user-supplied at runtime (YouTubeConfig.hasKey gates the

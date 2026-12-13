@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "tag": "backgrounds-v1",
+  "catalogUrl": "https://raw.githubusercontent.com/ohmrmedia/launchbox/phase5-settings-ui/media/catalog.json",
+  "items": [
+    {
+      "id": "diva_26648174",
+      "kind": "image",
+      "label": "Diva",
+      "thumb": "backgrounds/thumbs/image_diva_26648174.jpg",
+      "thumbUrl": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/image_diva_26648174.jpg",
+      "url": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/diva_26648174.jpg"
+    },
+    {
+      "id": "diva_34014271",
+      "kind": "image",
+      "label": "Diva 2",
+      "thumb": "backgrounds/thumbs/image_diva_34014271.jpg",
+      "thumbUrl": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/image_diva_34014271.jpg",
+      "url": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/diva_34014271.jpg"
+    },
+    {
+      "id": "panelo",
+      "kind": "image",
+      "label": "Panelo",
+      "thumb": "backgrounds/thumbs/image_panelo.jpg",
+      "thumbUrl": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/image_panelo.jpg",
+      "url": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/panelo.jpg"
+    },
+    {
+      "id": "moryak",
+      "kind": "image",
+      "label": "Moryak",
+      "thumb": "backgrounds/thumbs/image_moryak.jpg",
+      "thumbUrl": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/image_moryak.jpg",
+      "url": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/moryak.jpg"
+    },
+    {
+      "id": "aurora",
+      "kind": "video",
+      "label": "Aurora",
+      "thumb": "backgrounds/thumbs/video_aurora.jpg",
+      "thumbUrl": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/video_aurora.jpg",
+      "url": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/aurora.mp4"
+    },
+    {
+      "id": "box_grid",
+      "kind": "video",
+      "label": "Box grid",
+      "thumb": "backgrounds/thumbs/video_box_grid.jpg",
+      "thumbUrl": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/video_box_grid.jpg",
+      "url": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/box_grid.mp4"
+    },
+    {
+      "id": "clouds",
+      "kind": "video",
+      "label": "Clouds",
+      "thumb": "backgrounds/thumbs/video_clouds.jpg",
+      "thumbUrl": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/video_clouds.jpg",
+      "url": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/clouds.mp4"
+    },
+    {
+      "id": "color_streaks",
+      "kind": "video",
+      "label": "Color streaks",
+      "thumb": "backgrounds/thumbs/video_color_streaks.jpg",
+      "thumbUrl": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/video_color_streaks.jpg",
+      "url": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/color_streaks.mp4"
+    },
+    {
+      "id": "kitten",
+      "kind": "video",
+      "label": "Kitten",
+      "thumb": "backgrounds/thumbs/video_kitten.jpg",
+      "thumbUrl": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/video_kitten.jpg",
+      "url": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/kitten.mp4"
+    },
+    {
+      "id": "lights",
+      "kind": "video",
+      "label": "Lights",
+      "thumb": "backgrounds/thumbs/video_lights.jpg",
+      "thumbUrl": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/video_lights.jpg",
+      "url": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/lights.mp4"
+    },
+    {
+      "id": "liquid_orange_marble",
+      "kind": "video",
+      "label": "Orange marble",
+      "thumb": "backgrounds/thumbs/video_liquid_orange_marble.jpg",
+      "thumbUrl": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/video_liquid_orange_marble.jpg",
+      "url": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/liquid_orange_marble.mp4"
+    },
+    {
+      "id": "multi_color",
+      "kind": "video",
+      "label": "Multi color",
+      "thumb": "backgrounds/thumbs/video_multi_color.jpg",
+      "thumbUrl": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/video_multi_color.jpg",
+      "url": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/multi_color.mp4"
+    },
+    {
+      "id": "neon_box",
+      "kind": "video",
+      "label": "Neon box",
+      "thumb": "backgrounds/thumbs/video_neon_box.jpg",
+      "thumbUrl": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/video_neon_box.jpg",
+      "url": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/neon_box.mp4"
+    },
+    {
+      "id": "pink_cubes",
+      "kind": "video",
+      "label": "Pink cubes",
+      "thumb": "backgrounds/thumbs/video_pink_cubes.jpg",
+      "thumbUrl": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/video_pink_cubes.jpg",
+      "url": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/pink_cubes.mp4"
+    },
+    {
+      "id": "smoke",
+      "kind": "video",
+      "label": "Smoke",
+      "thumb": "backgrounds/thumbs/video_smoke.jpg",
+      "thumbUrl": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/video_smoke.jpg",
+      "url": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/smoke.mp4"
+    },
+    {
+      "id": "splatter",
+      "kind": "video",
+      "label": "Splatter",
+      "thumb": "backgrounds/thumbs/video_splatter.jpg",
+      "thumbUrl": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/video_splatter.jpg",
+      "url": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/splatter.mp4"
+    },
+    {
+      "id": "stars",
+      "kind": "video",
+      "label": "Stars",
+      "thumb": "backgrounds/thumbs/video_stars.jpg",
+      "thumbUrl": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/video_stars.jpg",
+      "url": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/stars.mp4"
+    },
+    {
+      "id": "underwater_smoke",
+      "kind": "video",
+      "label": "Underwater",
+      "thumb": "backgrounds/thumbs/video_underwater_smoke.jpg",
+      "thumbUrl": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/video_underwater_smoke.jpg",
+      "url": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/underwater_smoke.mp4"
+    }
+  ]
+}

@@ -3,12 +3,18 @@ package com.launchbox.tv.ui.launcher
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
+import android.graphics.SurfaceTexture
+import android.media.MediaPlayer
+import android.view.Surface
+import android.view.TextureView
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -27,7 +33,6 @@ import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -47,6 +52,9 @@ import com.launchbox.tv.data.ContinueWatchingRepository
 import com.launchbox.tv.data.YouTubeCard
 import com.launchbox.tv.data.YouTubeRepository
 import com.launchbox.tv.ui.AllAppsMode
+import com.launchbox.tv.ui.BackgroundStore
+import com.launchbox.tv.ui.HomeBackground
+import com.launchbox.tv.ui.HomeRows
 import com.launchbox.tv.ui.ThumbnailLoader
 import com.launchbox.tv.ui.settings.SettingsActivity
 import java.text.SimpleDateFormat
@@ -198,6 +206,8 @@ private class AppPresenter(
     private val itemW: Int,
     private val itemH: Int,
     private val iconPx: Int,
+    private val showCaption: Boolean = true,
+    private val onFocusApp: ((AppEntry, Boolean) -> Unit)? = null,
     private val launch: (AppEntry) -> Unit
 ) : Presenter() {
 
@@ -246,6 +256,7 @@ private class AppPresenter(
         // caption_gap, sitting inside the glow_pad buffer so the solid icon
         // never reaches the text at any focus scale.
         labelLp.topMargin = ctx.resources.getDimensionPixelSize(R.dimen.caption_gap) - pad
+        if (!showCaption) label.visibility = View.GONE
         root.addView(label, labelLp)
         root.setOnFocusChangeListener { _, has -> iconFocus(root, glow, has) }
 
@@ -265,7 +276,10 @@ private class AppPresenter(
         // Re-attach on every bind: onUnbindViewHolder nulls the focus
         // listener, so without this a recycled tile would permanently lose
         // the glow + 110% scale feedback.
-        root.setOnFocusChangeListener { _, has -> iconFocus(root, wrap.getChildAt(0), has) }
+        root.setOnFocusChangeListener { _, has ->
+            iconFocus(root, wrap.getChildAt(0), has)
+            onFocusApp?.invoke(app, has)
+        }
         iconFocus(root, wrap.getChildAt(0), false) // reset any recycled focus state
         val source = app.iconDrawableOrUrl as? BitmapDrawable
         icon.setImageDrawable(if (source != null) {
@@ -275,7 +289,7 @@ private class AppPresenter(
             GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF5F6368.toInt(), 0xFF000000.toInt()))
                 .apply { cornerRadius = iconPx / 6f }
         })
-        label.text = app.displayName
+        if (showCaption) label.text = app.displayName
         // Phase 3/4: real launch through the services seam (same path as the
         // Continue cards). The closure is built in buildRows() where services
         // are reachable; a blank launch target falls back to a toast there.
@@ -328,6 +342,32 @@ private class ContinuePresenter(
         root.addView(
             thumb,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        )
+
+        // [2] Circular app-logo badge, bottom-right of the thumbnail.
+        val badgeSize = ctx.resources.getDimensionPixelSize(R.dimen.cont_badge)
+        val badgeInset = ctx.resources.getDimensionPixelSize(R.dimen.cont_badge_inset)
+        val badge = ImageView(ctx)
+        badge.scaleType = ImageView.ScaleType.CENTER_CROP
+        badge.isFocusable = false
+        badge.clipToOutline = true
+        badge.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setOval(0, 0, view.width, view.height)
+            }
+        }
+        val badgeBg = GradientDrawable()
+        badgeBg.shape = GradientDrawable.OVAL
+        badgeBg.setColor(0xFF000000.toInt())
+        badgeBg.setStroke(2, 0xFFFFFFFF.toInt())
+        badge.background = badgeBg
+        badge.visibility = View.GONE
+        root.addView(
+            badge,
+            FrameLayout.LayoutParams(badgeSize, badgeSize, Gravity.BOTTOM or Gravity.END).apply {
+                rightMargin = badgeInset
+                bottomMargin = badgeInset
+            }
         )
 
         val info = LinearLayout(ctx)
@@ -406,7 +446,7 @@ private class ContinuePresenter(
         root.scaleX = 1f
         root.scaleY = 1f
         root.getChildAt(0).let { it.animate().cancel(); it.alpha = 0f }
-        root.getChildAt(3).alpha = 0f
+        root.getChildAt(4).alpha = 0f
         root.tag = intArrayOf(card.color1, card.color2)
         // Re-attach on every bind: onUnbindViewHolder nulls the listener, so a
         // recycled card would permanently lose the glow / ring / scale focus
@@ -419,8 +459,22 @@ private class ContinuePresenter(
         // keeps the gradient fallback; ThumbnailLoader never throws).
         val thumb = root.getChildAt(1) as ImageView
         thumb.setImageDrawable(null)
-        thumbs.load(card.item.thumbnailUrl, thumb)
-        val info = root.getChildAt(2) as LinearLayout
+        val url = card.item.thumbnailUrl
+        val pkgIcon = appIcon(root.context, card.item.packageName)
+        if (!url.isNullOrBlank()) {
+            thumbs.load(url, thumb)
+        } else if (pkgIcon != null) {
+            thumb.setImageDrawable(pkgIcon)
+        }
+        val badge = root.getChildAt(2) as ImageView
+        if (pkgIcon != null) {
+            badge.setImageDrawable(pkgIcon)
+            badge.visibility = View.VISIBLE
+        } else {
+            badge.setImageDrawable(null)
+            badge.visibility = View.GONE
+        }
+        val info = root.getChildAt(3) as LinearLayout
         (info.getChildAt(0) as TextView).text = card.item.title
         (info.getChildAt(1) as TextView).text = card.item.subtitle
         val resume = card.item.resumeLabel
@@ -452,8 +506,8 @@ private class ContinuePresenter(
         (v as? ViewGroup)?.getChildAt(0)?.let {
             it.animate().alpha(if (focused) 1f else 0f).setDuration(ICON_FOCUS_ANIM_MS).start()
         }
-        // [3] "×" dismiss chip.
-        (v as ViewGroup).getChildAt(3).let { it.alpha = if (focused) 1f else 0f }
+        // [4] "×" dismiss chip.
+        (v as ViewGroup).getChildAt(4).let { it.alpha = if (focused) 1f else 0f }
         v.animate()
             .scaleX(if (focused) ICON_FOCUS_SCALE else 1f)
             .scaleY(if (focused) ICON_FOCUS_SCALE else 1f)
@@ -474,7 +528,17 @@ private class ContinuePresenter(
         v.tag = null
         fg?.getChildAt(0)?.let { it.animate().cancel(); it.alpha = 0f }
         (fg?.getChildAt(1) as? ImageView)?.let { thumbs.cancel(it); it.setImageDrawable(null) }
-        fg?.getChildAt(3)?.alpha = 0f
+        (fg?.getChildAt(2) as? ImageView)?.let { it.setImageDrawable(null); it.visibility = View.GONE }
+        fg?.getChildAt(4)?.alpha = 0f
+    }
+}
+
+private fun appIcon(ctx: android.content.Context, packageName: String?): android.graphics.drawable.Drawable? {
+    if (packageName.isNullOrBlank()) return null
+    return try {
+        ctx.packageManager.getApplicationIcon(packageName)
+    } catch (e: Exception) {
+        null
     }
 }
 
@@ -765,6 +829,7 @@ class LauncherActivity : AppCompatActivity() {
 
     private lateinit var splash: View
     private lateinit var mainRoot: LinearLayout
+    private lateinit var wordmark: TextView
     private lateinit var clockText: TextView
     private lateinit var homeBanner: View
     private lateinit var modalOverlay: View
@@ -776,14 +841,20 @@ class LauncherActivity : AppCompatActivity() {
     private lateinit var shelfRow: GridRow
     /** Phase-5: which home layout buildRows() built (matrix vs single-row shelf). */
     private var singleMode = false
-    /** Phase-5c: the mode actually rendered. null on cold start. onResume diffs against this to live-apply a Settings change (back arrow) without a restart. */
-    private var appliedMode: String? = null
+    /** Phase-5c/6: layout fingerprint actually rendered. null on cold start. */
+    private var appliedLayoutKey: String? = null
 
     // Shared hand-rolled image loader for the YouTube ribbon (no Glide/Coil).
     private val thumbLoader = ThumbnailLoader()
 
     private var userMenu: LinearLayout? = null
     private var splashRevealed = false
+
+    private lateinit var bgImage: ImageView
+    private lateinit var bgVideo: TextureView
+    private var bgPlayer: MediaPlayer? = null
+    private var bgSurface: Surface? = null
+    private var appliedBgKey: String? = null
 
     private val clockHandler = Handler(Looper.getMainLooper())
     private val clockTick = object : Runnable {
@@ -802,6 +873,11 @@ class LauncherActivity : AppCompatActivity() {
 
         splash = findViewById(R.id.splash)
         mainRoot = findViewById(R.id.main_column)
+        bgImage = findViewById(R.id.home_bg_image)
+        bgVideo = findViewById(R.id.home_bg_video)
+        HomeBackground.load(this)
+        wireBackgroundSurface()
+        wordmark = findViewById(R.id.strip_wordmark)
         clockText = findViewById(R.id.clock)
         homeBanner = findViewById(R.id.home_banner)
         modalOverlay = findViewById(R.id.modal_overlay)
@@ -833,14 +909,13 @@ class LauncherActivity : AppCompatActivity() {
         // from what is currently on screen, rebuild in place instead of a restart.
         // (appliedMode starts null, and buildRows() syncs it, so the cold-start
         // onResume is a clean no-op.)
-        val currentMode = AllAppsMode.fromPref(
-            prefs.getString(AllAppsMode.KEY, AllAppsMode.DEFAULT) ?: AllAppsMode.DEFAULT
-        )
-        if (appliedMode != currentMode) {
-            buildRows()        // rebuilds content_frame; also syncs appliedMode
-            postHomeFocus()    // re-assert focus on the freshly built first tile
+        val key = layoutKey()
+        if (appliedLayoutKey != key) {
+            buildRows()
+            postHomeFocus()
         }
         refreshBanner()
+        if (splashRevealed) applyHomeBackground()
         // Phase-4: usage events change while the app was backgrounded (that's
         // the whole point of the recent-apps source) — re-poll the ribbon.
         refreshContinueRow()
@@ -849,11 +924,13 @@ class LauncherActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         clockHandler.removeCallbacks(clockTick)
+        try { bgPlayer?.pause() } catch (_: Exception) { }
     }
 
     override fun onDestroy() {
         clockHandler.removeCallbacks(clockTick)
         splashHandler.removeCallbacksAndMessages(null)
+        releaseBackgroundPlayer()
         super.onDestroy()
     }
 
@@ -908,6 +985,7 @@ class LauncherActivity : AppCompatActivity() {
         splash.animate().alpha(0f).setDuration(250L).withEndAction {
             splash.visibility = View.GONE
         }.start()
+        applyHomeBackground()
         if (willOnboard) {
             modalOverlay.visibility = View.VISIBLE
             modalYes.requestFocus()
@@ -917,159 +995,186 @@ class LauncherActivity : AppCompatActivity() {
     }
 
     /**
-     * Hand the d-pad to the topmost visible row of the mode that buildRows()
-     * built: the All-Apps matrix's first tile (matrix mode) or the first
-     * Continue card (single row), falling back to the recency shelf when the
-     * top sections are still empty.
+     * Hand the d-pad to the All Apps dock (bottom of the screen): the matrix
+     * first row or the recency shelf. Fall back to Continue if All Apps is empty.
      */
     private fun postHomeFocus() {
         val target: View? = when {
-            !singleMode && ::matrixFirstRow.isInitialized && matrixFirstRow.grid.childCount > 0
-                -> matrixFirstRow.grid.getChildAt(0)
-            !singleMode && ::contRow.isInitialized && contRow.grid.visibility == View.VISIBLE
-                    && contRow.grid.childCount > 0 -> contRow.grid.getChildAt(0)
-            singleMode && ::contRow.isInitialized && contRow.grid.visibility == View.VISIBLE
-                    && contRow.grid.childCount > 0 -> contRow.grid.getChildAt(0)
             singleMode && ::shelfRow.isInitialized -> shelfRow.grid.getChildAt(0)
+            !singleMode && ::matrixFirstRow.isInitialized -> matrixFirstRow.grid.getChildAt(0)
+            ::contRow.isInitialized && contRow.grid.visibility == View.VISIBLE
+                    && contRow.grid.childCount > 0 -> contRow.grid.getChildAt(0)
             else -> null
         }
         if (target != null) target.post { target.requestFocus() }
+    }
+
+    private fun layoutKey(): String {
+        val mode = AllAppsMode.fromPref(
+            prefs.getString(AllAppsMode.KEY, AllAppsMode.DEFAULT) ?: AllAppsMode.DEFAULT
+        )
+        return "$mode|${HomeRows.showFavorites(prefs)}|${HomeRows.showContinue(prefs)}|${HomeRows.showYouTube(prefs)}"
     }
 
     /* ------------------------------ rows ---------------------------- */
 
     private fun buildRows() {
         val contentFrame = findViewById<FrameLayout>(R.id.content_frame)
-        contentFrame.removeAllViews() // rebuild path: always build onto a clean slate
+        contentFrame.removeAllViews()
 
-        // Phase-5: the home layout comes from the shared seam — Matrix (the
-        // default) vs Single-Row (recency shelf pinned to the bottom).
         val mode = AllAppsMode.fromPref(
             prefs.getString(AllAppsMode.KEY, AllAppsMode.DEFAULT) ?: AllAppsMode.DEFAULT
         )
         singleMode = AllAppsMode.isSingle(mode)
-        appliedMode = mode // keep the record in sync on every build so onResume's diff is correct
+        appliedLayoutKey = layoutKey()
 
-        val conts = services.continueWatching.loadItems().mapIndexed { i, it -> makeContinueCard(it, i) }
+        val cluster = LinearLayout(this)
+        cluster.orientation = LinearLayout.VERTICAL
+        val vpad = dim(R.dimen.screen_pad_v)
+        // No bottom pad — the dock row (shelf or matrix first row) rests on
+        // the bezel. Extra matrix rows and Continue Watching hang below it.
+        cluster.setPadding(0, vpad, 0, 0)
 
-        if (singleMode) {
-            // Single-row mode, bottom-anchored (Google-home shelf style):
-            // everything lives in ONE cluster pinned to the bottom of the
-            // content frame — YouTube block first, the recency shelf in the
-            // middle, Continue Watching at the bottom edge — so the top of
-            // the screen stays clear instead of the YouTube row floating at
-            // the top edge. No matrix, no favourites ribbon.
-            val bottom = LinearLayout(this)
-            bottom.orientation = LinearLayout.VERTICAL
-            addYouTubeBlock(bottom)
-            addShelf(bottom)
-            addContinueBlock(bottom, conts)
-            val blp = FrameLayout.LayoutParams(
+        if (HomeRows.showFavorites(prefs)) addFavoritesBlock(cluster)
+        if (HomeRows.showYouTube(prefs)) addYouTubeBlock(cluster)
+        val dock: View = if (singleMode) {
+            addShelf(cluster)
+            shelfRow.grid
+        } else {
+            addMatrixRows(cluster, services.apps.loadApps())
+            if (::matrixFirstRow.isInitialized) {
+                (matrixFirstRow.grid.parent as? View) ?: matrixFirstRow.grid
+            } else {
+                cluster
+            }
+        }
+        if (HomeRows.showContinue(prefs)) {
+            val conts = services.continueWatching.loadItems()
+                .mapIndexed { i, it -> makeContinueCard(it, i) }
+            addContinueBlock(cluster, conts)
+        }
+
+        wireVerticalFocus(cluster)
+        pinDockToBottom(contentFrame, cluster, dock)
+        resetWordmark()
+    }
+
+    /**
+     * Pin [dock] (single-row shelf or matrix first row) to the bottom of the
+     * home screen. Extra All Apps rows and Continue Watching sit below that
+     * line; D-pad down slides them onto the same bezel.
+     */
+    private fun pinDockToBottom(contentFrame: FrameLayout, cluster: LinearLayout, dock: View) {
+        contentFrame.clipChildren = true
+        contentFrame.clipToPadding = true
+        contentFrame.addView(
+            cluster,
+            FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM
+                Gravity.TOP
             )
-            blp.bottomMargin = dp(16f) // keep the cluster off the TV's bottom edge
-            contentFrame.addView(bottom, blp)
-        } else {
-            // Matrix mode order (Phase-5): All-Apps matrix first, THEN Continue
-            // Watching, THEN YouTube — inside the scrollable page as before.
-            val allApps = services.apps.loadApps().sortedBy { it.displayName } // A→Z
-            buildMatrix(contentFrame, allApps, conts)
+        )
+        fun offsetTop(view: View): Int {
+            var top = 0
+            var v: View? = view
+            while (v != null && v !== cluster) {
+                top += v.top
+                v = v.parent as? View
+            }
+            return top
+        }
+        fun pin(target: View) {
+            if (!target.isAttachedToWindow || !cluster.isAttachedToWindow) return
+            cluster.translationY = 0f
+            val bottomInFrame = cluster.top + offsetTop(target) + target.height
+            cluster.translationY = (contentFrame.height - bottomInFrame).toFloat()
+        }
+        fun clusterChildContaining(focused: View): View? {
+            var v: View = focused
+            while (v.parent != null && v.parent !== cluster) {
+                v = v.parent as? View ?: return null
+            }
+            return if (v.parent === cluster) v else null
+        }
+        fun relayoutPin() {
+            val focused = cluster.findFocus()
+            val child = focused?.let { clusterChildContaining(it) }
+            if (child != null && child.bottom > dock.bottom) pin(child) else pin(dock)
+        }
+        cluster.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> relayoutPin() }
+        cluster.viewTreeObserver.addOnGlobalFocusChangeListener { _, focused ->
+            if (!cluster.isAttachedToWindow || focused == null) return@addOnGlobalFocusChangeListener
+            val child = clusterChildContaining(focused) ?: return@addOnGlobalFocusChangeListener
+            if (child.bottom > dock.bottom) pin(child) else pin(dock)
+        }
+        cluster.post { relayoutPin() }
+    }
+
+    /** Chain D-pad up/down across home rows so Continue is reachable under All Apps. */
+    private fun wireVerticalFocus(cluster: LinearLayout) {
+        val grids = ArrayList<View>()
+        fun collect(v: View) {
+            if (v is HorizontalGridView) grids.add(v)
+            if (v is ViewGroup) {
+                for (i in 0 until v.childCount) collect(v.getChildAt(i))
+            }
+        }
+        collect(cluster)
+        for (g in grids) {
+            if (g.id == View.NO_ID) g.id = View.generateViewId()
+        }
+        for (i in grids.indices) {
+            if (i > 0) grids[i].nextFocusUpId = grids[i - 1].id
+            if (i < grids.lastIndex) grids[i].nextFocusDownId = grids[i + 1].id
         }
     }
 
-    /* --------------------- matrix mode (default) -------------------- */
+    private fun addFavoritesBlock(container: LinearLayout) {
+        val favs = try { services.favorites.loadFavorites() } catch (e: Exception) { emptyList() }
+        if (favs.isEmpty()) return
+        container.addView(sectionHeader(R.string.section_favorites))
+        val rowH = dim(R.dimen.tile_app_h) + dim(R.dimen.grid_row_gap)
+        val gridRow = makeGrid(favs, rowH, makeAppPresenter())
+        gridRow.grid.setNumRows(1)
+        container.addView(gridRow.grid)
+    }
 
-    private fun buildMatrix(contentFrame: FrameLayout, allApps: List<AppEntry>, conts: List<ContinueCard>) {
-        val rows = LinearLayout(this)
-        rows.orientation = LinearLayout.VERTICAL
-        // TV safe-area breathing room above the first section header and below
-        // the last row (dimens: screen_pad_v) — the grid itself spans edge to
-        // edge inside content_frame's 48dp horizontal padding.
-        val vpad = dim(R.dimen.screen_pad_v)
-        rows.setPadding(0, vpad, 0, vpad)
-
-        // --- ALL-APPS MATRIX (order 1 of 3): centered rows of up to 6 tiles,
-        // ALL apps shown, at any TV width.
-        //
-        // Why this shape (root-caused on-box 2026-12-08 via uiautomator bounds): a single
-        // leanback HorizontalGridView fills COLUMN-major by its setNumRows(n) — it computes
-        // columns = ceil(appCount / n) and left-aligns them at the left padding edge,
-        // ignoring any inner-width strip. So "15 apps over 3 rows" always renders exactly 5
-        // columns, and NO row-count choice yields 6-per-row for 15 items (6,6,3 requires a
-        // row-major fill leanback does not do). A full-width symmetric strip cannot center
-        // either. On-box evidence: 5 tiles at x=104,400,696,992,1288 (pitch 296px),
-        // marginL=104/marginR=400 → left-aligned, 6th tile would fit (to x=1816) but is
-        // absent — column count is numRows-driven, not width-driven.
-        //
-        // Fix: build ONE 1-row grid per chunk of at most 6 apps. numRows(1) puts exactly
-        // that chunk in a single left-to-right row; wrapping each grid in a MATCH_PARENT
-        // horizontal LinearLayout with gravity=CENTER_HORIZONTAL and a fixed-width child of
-        // k*stride centers that row by its own tile count. Rows of 6 (plus one shorter,
-        // still-centered tail) with all apps visible, width-adaptive, and cross-row D-pad
-        // nav preserved because each row is an independent focusable strip.
+    /**
+     * All-Apps matrix: 6 tiles per row. The first chunk is the dock row — same
+     * bezel line as the single-row shelf. Extra chunks stack below it;
+     * Continue Watching is appended after this section by [buildRows].
+     */
+    private fun addMatrixRows(rows: LinearLayout, allApps: List<AppEntry>) {
         val allAppsHeader = sectionHeader(R.string.section_all_apps)
         val maxPerRow = 6
-        val stride = dim(R.dimen.tile_app_w) + dim(R.dimen.tile_gutter)    // 296px footprint (148dp)
-        val rowH = dim(R.dimen.tile_app_h) + dim(R.dimen.grid_row_gap)     // one row incl. bottom gap
+        val stride = dim(R.dimen.tile_app_w) + dim(R.dimen.tile_gutter)
+        val dockH = dim(R.dimen.tile_app_h)
+        val rowGap = dim(R.dimen.grid_row_gap)
         val appPresenter = makeAppPresenter()
         rows.addView(allAppsHeader)
         if (allApps.isEmpty()) {
             allAppsHeader.visibility = View.GONE
+            return
         }
-        allApps.chunked(maxPerRow).forEach { chunk ->
+        val chunks = allApps.chunked(maxPerRow)
+        fun addChunk(chunk: List<AppEntry>, topMargin: Int): GridRow {
             val k = chunk.size
-            val gridRow = makeGrid(chunk, rowH, appPresenter)
+            val gridRow = makeGrid(chunk, dockH, appPresenter)
             val grid = gridRow.grid
-            grid.setNumRows(1)            // 1 row ⇒ exactly k tiles, left-to-right
-            grid.setPadding(0, 0, 0, 0)   // no side padding: items start at x=0
+            grid.setNumRows(1)
+            grid.setPadding(0, 0, 0, 0)
             val wrap = LinearLayout(this)
             wrap.orientation = LinearLayout.HORIZONTAL
             wrap.gravity = Gravity.CENTER_HORIZONTAL
-            wrap.addView(grid, LinearLayout.LayoutParams(k * stride, rowH))   // fixed width = k tiles → centered
-            rows.addView(wrap, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, rowH))
-            if (!::matrixFirstRow.isInitialized) matrixFirstRow = gridRow // remember the FIRST row for initial focus
+            wrap.addView(grid, LinearLayout.LayoutParams(k * stride, dockH))
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dockH)
+            lp.topMargin = topMargin
+            rows.addView(wrap, lp)
+            return gridRow
         }
-
-        // --- order 2 of 3: Continue Watching (beneath the All-Apps matrix)
-        addContinueBlock(rows, conts)
-        // --- order 3 of 3: YouTube ribbon
-        addYouTubeBlock(rows)
-
-        // Bottom-anchored (Google-home shelf style): the page of rows packs
-        // against the BOTTOM of content_frame whenever it fits in the screen,
-        // leaving the top of the TV clear. When the page is taller than the
-        // viewport, the fillViewport/anchor pair degrades to a plain scroll
-        // that still starts at the first row — focus entry and cross-row D-pad
-        // traversal are unchanged in either case.
-        val anchor = FrameLayout(this)
-        anchor.addView(
-            rows,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM
-            )
-        )
-        val scroll = ScrollView(this)
-        scroll.overScrollMode = View.OVER_SCROLL_NEVER
-        scroll.isVerticalScrollBarEnabled = false
-        scroll.isFocusable = false
-        scroll.isFillViewport = true
-        scroll.addView(
-            anchor,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        )
-        val outerLp = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            Gravity.TOP
-        )
-        contentFrame.addView(scroll, outerLp)
+        matrixFirstRow = addChunk(chunks.first(), 0)
+        chunks.drop(1).forEach { addChunk(it, rowGap) }
     }
 
     /**
@@ -1173,9 +1278,8 @@ class LauncherActivity : AppCompatActivity() {
     /**
      * Bottom shelf (single-row mode): ONE horizontal row of every app,
      * recency-ordered (most-recently-opened on the LEFT, least recent on the
-     * right), using the matrix's AppPresenter tiles. Sits in the middle of the
-     * bottom cluster (Gravity.BOTTOM in content_frame): the YouTube block
-     * renders directly above it, the Continue Watching block directly beneath.
+     * right). 80% icon, no caption (name goes to the top wordmark on focus).
+     * Continue Watching is appended below this row by [buildRows].
      */
     private fun addShelf(bottom: LinearLayout) {
         // The data seam orders by last-use and falls back to the alphabetical
@@ -1195,7 +1299,7 @@ class LauncherActivity : AppCompatActivity() {
         val itemClass = recents.firstOrNull()?.let { it::class.java } ?: Unit::class.java
         shelf.adapter = ItemBridgeAdapter(
             array,
-            ClassPresenterSelector().apply { addClassPresenter(itemClass, makeAppPresenter()) }
+            ClassPresenterSelector().apply { addClassPresenter(itemClass, makeShelfPresenter()) }
         )
         // FIXED one-row height — same formula as the matrix rows (rowH at the
         // chunk loop above). Do NOT use WRAP_CONTENT here: leanback's HorizontalGridView
@@ -1204,35 +1308,66 @@ class LauncherActivity : AppCompatActivity() {
         // silently voiding the cluster's Gravity.BOTTOM anchor because shelf + margin
         // then exactly fill content_frame (dumpsys activity top, 2026-12-12). Every other
         // row (matrix, continue, YouTube) pins its height via makeGrid's fixed heightPx.
-        val shelfH = dim(R.dimen.tile_app_h) + dim(R.dimen.grid_row_gap)
+        // Height is the tile only — no grid_row_gap under the icons, so the
+        // shelf's bottom edge is the dock line on the bezel.
+        val shelfH = dim(R.dimen.tile_shelf_h)
         val lp = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             shelfH
         )
-        // First child of the bottom cluster; the cluster owns the bottom
-        // margin, and the Continue block is appended beneath it by buildRows.
         bottom.addView(shelf, lp)
         shelfRow = GridRow(shelf, array)
     }
 
     /**
-     * Tile presenter shared by the All-Apps matrix AND the single-row shelf:
-     * launches through the services seam (launchSafe) and falls back to the
-     * shared toast on a dead target.
+     * Tile presenter for the All-Apps matrix (captions on). The single-row
+     * shelf uses [makeShelfPresenter] — 80% icon, no caption, tighter gutter.
      */
     private fun makeAppPresenter(): Presenter {
         return AppPresenter(
-            dim(R.dimen.tile_app_w) + dim(R.dimen.tile_gutter), dim(R.dimen.tile_app_h), dim(R.dimen.tile_app_icon)
-        ) { entry ->
-            val ok = if (entry.packageName.isNullOrBlank()) {
-                false
-            } else {
-                services.apps.launchSafe(entry)
-            }
-            if (!ok) {
-                Toast.makeText(this@LauncherActivity, getString(R.string.toast_open_failed, entry.displayName), Toast.LENGTH_SHORT).show()
-            }
+            dim(R.dimen.tile_app_w) + dim(R.dimen.tile_gutter),
+            dim(R.dimen.tile_app_h),
+            dim(R.dimen.tile_app_icon)
+        ) { entry -> launchApp(entry) }
+    }
+
+    private fun makeShelfPresenter(): Presenter {
+        return AppPresenter(
+            dim(R.dimen.tile_shelf_w) + dim(R.dimen.tile_shelf_gutter),
+            dim(R.dimen.tile_shelf_h),
+            dim(R.dimen.tile_shelf_icon),
+            showCaption = false,
+            onFocusApp = { app, has -> setWordmark(app.displayName, has) }
+        ) { entry -> launchApp(entry) }
+    }
+
+    private fun launchApp(entry: AppEntry) {
+        val ok = if (entry.packageName.isNullOrBlank()) {
+            false
+        } else {
+            services.apps.launchSafe(entry)
         }
+        if (!ok) {
+            Toast.makeText(this, getString(R.string.toast_open_failed, entry.displayName), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun setWordmark(name: String?, focused: Boolean) {
+        if (!::wordmark.isInitialized) return
+        wordmark.ellipsize = TextUtils.TruncateAt.END
+        wordmark.maxLines = 1
+        if (focused && !name.isNullOrBlank()) {
+            wordmark.text = name
+            wordmark.setTextColor(0xFFFFFFFF.toInt())
+        } else {
+            resetWordmark()
+        }
+    }
+
+    private fun resetWordmark() {
+        if (!::wordmark.isInitialized) return
+        wordmark.setText(R.string.app_name)
+        wordmark.setTextColor(resources.getColor(R.color.lb_wordmark, theme))
     }
 
     private fun sectionHeader(textRes: Int): TextView {
@@ -1454,6 +1589,122 @@ class LauncherActivity : AppCompatActivity() {
             prefs.edit().putBoolean(KEY_ONBOARDING_SHOWN, true).apply()
             postHomeFocus()
         }
+    }
+
+    private fun wireBackgroundSurface() {
+        bgVideo.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+                bgSurface?.release()
+                bgSurface = Surface(st)
+                bgPlayer?.setSurface(bgSurface)
+            }
+            override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
+                fitVideo()
+            }
+            override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                bgPlayer?.setSurface(null)
+                bgSurface?.release()
+                bgSurface = null
+                return true
+            }
+            override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+        }
+    }
+
+    private fun applyHomeBackground() {
+        if (!::bgImage.isInitialized) return
+        val item = HomeBackground.selected(prefs)
+        val key = item?.prefValue ?: ""
+        if (key == appliedBgKey) {
+            try { if (item?.kind == HomeBackground.Kind.VIDEO) bgPlayer?.start() } catch (_: Exception) { }
+            return
+        }
+        appliedBgKey = key
+        releaseBackgroundPlayer()
+        if (item == null) {
+            bgImage.visibility = View.GONE
+            bgVideo.visibility = View.GONE
+            return
+        }
+        val file = BackgroundStore.mediaFile(this, item)
+        if (!BackgroundStore.isCached(this, item)) {
+            bgImage.visibility = View.GONE
+            bgVideo.visibility = View.GONE
+            Thread(
+                {
+                    if (BackgroundStore.ensure(this, item)) {
+                        runOnUiThread {
+                            appliedBgKey = null
+                            applyHomeBackground()
+                        }
+                    }
+                },
+                "launchbox-bg-fetch"
+            ).start()
+            return
+        }
+        when (item.kind) {
+            HomeBackground.Kind.IMAGE -> {
+                bgVideo.visibility = View.GONE
+                val bmp = BitmapFactory.decodeFile(file.absolutePath)
+                if (bmp != null) {
+                    bgImage.setImageBitmap(bmp)
+                    bgImage.visibility = View.VISIBLE
+                } else {
+                    bgImage.visibility = View.GONE
+                }
+            }
+            HomeBackground.Kind.VIDEO -> {
+                bgImage.visibility = View.GONE
+                bgVideo.visibility = View.VISIBLE
+                startBackgroundVideo(file.absolutePath)
+            }
+        }
+    }
+
+    private fun startBackgroundVideo(path: String) {
+        try {
+            val player = MediaPlayer()
+            player.setDataSource(path)
+            player.isLooping = true
+            player.setVolume(0f, 0f)
+            player.setOnVideoSizeChangedListener { _, _, _ -> fitVideo() }
+            player.setOnPreparedListener { p ->
+                bgSurface?.let { p.setSurface(it) }
+                p.start()
+                fitVideo()
+            }
+            player.setOnErrorListener { _, _, _ ->
+                bgVideo.visibility = View.GONE
+                true
+            }
+            bgPlayer = player
+            bgSurface?.let { player.setSurface(it) }
+            player.prepareAsync()
+        } catch (_: Exception) {
+            bgVideo.visibility = View.GONE
+        }
+    }
+
+    private fun fitVideo() {
+        val player = bgPlayer ?: return
+        val vw = player.videoWidth
+        val vh = player.videoHeight
+        if (vw <= 0 || vh <= 0 || bgVideo.width <= 0 || bgVideo.height <= 0) return
+        val scale = maxOf(bgVideo.width.toFloat() / vw, bgVideo.height.toFloat() / vh)
+        val matrix = Matrix()
+        matrix.setScale(scale, scale)
+        matrix.postTranslate(
+            (bgVideo.width - vw * scale) / 2f,
+            (bgVideo.height - vh * scale) / 2f
+        )
+        bgVideo.setTransform(matrix)
+    }
+
+    private fun releaseBackgroundPlayer() {
+        try { bgPlayer?.reset() } catch (_: Exception) { }
+        try { bgPlayer?.release() } catch (_: Exception) { }
+        bgPlayer = null
     }
 
     private fun refreshBanner() {

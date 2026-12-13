@@ -68,7 +68,15 @@
     <string name="settings_state_on">on</string>
     <string name="settings_state_off">off</string>
     <string name="settings_state_nokey">on (no API key — add launchbox_prefs/youtube_api_key)</string>
-    <string name="settings_about">About — Launch Box v0.1.0 • build 1 • com.launchbox.tv</string>
+    <string name="settings_about">About — Launch Box v%1$s • build %2$d • com.launchbox.tv</string>
+    <string name="settings_update">Check for updates</string>
+    <string name="settings_update_checking">Checking GitHub…</string>
+    <string name="settings_update_none">You’re on the latest build (%1$d)</string>
+    <string name="settings_update_available">Update available: build %1$d. Downloading…</string>
+    <string name="settings_update_failed">Couldn’t reach GitHub Releases</string>
+    <string name="settings_update_install">Opening installer…</string>
+    <string name="settings_update_install_perm">Allow Launch Box to install updates, then check again</string>
+    <string name="settings_update_sub">Queries GitHub Releases (not the git branch)</string>
     <!-- settings two-pane (Google TV style) -->
     <string name="settings_cat_home">Home screen</string>
     <string name="settings_cat_apps">All Apps</string>
@@ -84,4 +92,30 @@
     <string name="settings_clock_value_12h">12-hour</string>
     <string name="settings_clock_value_24h">24-hour</string>
     <string name="settings_clock_open_system">Open system date &amp; time</string>
+    <string name="settings_boot_status">On boot: %1$s</string>
+    <string name="settings_bg_title">Background</string>
+    <string name="settings_bg_image">Image</string>
+    <string name="settings_bg_video">Video</string>
+    <string name="settings_bg_none">None</string>
+    <string name="settings_bg_downloading">Downloading %1$s…</string>
+    <string name="settings_bg_ready">Background saved</string>
+    <string name="settings_bg_failed">Couldn’t download background — check the GitHub release</string>
+    <string name="settings_show_favorites">Show Favorites Row</string>
+    <string name="settings_show_continue">Show Continue Watching Row</string>
+    <string name="settings_show_youtube">Show YouTube Recently Uploaded</string>
+    <string name="settings_app_favorite">Mark as a Favorite</string>
+    <string name="settings_app_hide">Remove from Display</string>
+    <string name="settings_app_delete">Delete App</string>
+    <string name="settings_app_delete_system">System app — can\'t uninstall</string>
+    <string name="settings_app_continue">Add to Continue Watching</string>
+    <string name="settings_app_hidden_tag">Hidden</string>
+    <string name="settings_apps_pick">Select an app</string>
+    <string name="settings_youtube_key_hint">YouTube Data API v3 key</string>
+    <string name="settings_youtube_channels_hint">Channel ids (comma-separated UC…)</string>
+    <string name="settings_youtube_save">Save YouTube settings</string>
+    <string name="settings_youtube_saved">YouTube settings saved</string>
+    <string name="settings_check_on">On</string>
+    <string name="settings_check_off">Off</string>
+    <string name="toast_uninstall_system">System apps can\'t be uninstalled</string>
+    <string name="toast_uninstall_failed">Couldn\'t uninstall this app</string>
 </resources>
