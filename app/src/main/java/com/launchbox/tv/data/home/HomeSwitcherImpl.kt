@@ -1,11 +1,13 @@
 package com.launchbox.tv.data.home
 
+import android.app.Activity
+import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
-import android.app.role.RoleManager
-import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import com.launchbox.tv.R
@@ -19,53 +21,147 @@ const val LAUNCH_BOX_PACKAGE = "com.launchbox.tv"
 /**
  * Fallback package name of the Google TV / Android TV home launcher.
  *
- * Verified on an Onn 4K Pro (JUSA2637002565) Google TV build, Phase 4
- * 2026-12-06. Older Android TV boxes ship the launcher under
- * `com.google.android.apps.tv`. [HomeSwitcherImpl.setHomeToGoogleTv] resolves
- * the attached box's actual launcher at runtime and only falls back to this
- * const when that yields nothing — so this is a safety net, not a hard
- * requirement. Swap here if you target a box whose launcher is neither.
- *
- * Boot (what opens at power-on) is a separate concern: [com.launchbox.tv.BootReceiver]
- * honors Settings → Home screen (`home_choice`). This class only drives the
- * optional ROLE_HOME request. Never `pm disable-user` the stock launcher.
+ * Verified on an Onn 4K Pro (JUSA2637002565) Google TV build.
+ * Never `pm disable-user` the stock launcher — see docs/DEVICE_RECOVERY.md.
  */
 const val GOOGLE_TV_PACKAGE = "com.google.android.apps.tv.launcherx"
 
 /**
- * REAL Phase-2 [HomeSwitcher] built only on platform APIs — no stubs involved.
+ * Makes Launch Box (or Google TV) the system home app.
  *
- * Three-tier ladder for both directions:
- * 1. API 29+ [RoleManager] `ROLE_HOME` request intent, `setPackage(<candidate>)`
- *    so the system role dialog pre-selects the app we want the user to pick.
- * 2. `Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS` when the role system is
- *    unavailable but the default-apps screen resolves.
- * 3. `ACTION_MAIN` + `CATEGORY_HOME` chooser as the last resort.
+ * Becoming home: enable the [HOME_ALIAS] HOME intent, then
+ * [RoleManager.createRequestRoleIntent] from a foreground [Activity]
+ * (Allow/Deny for this app — not a list).
  *
- * Every platform call is guarded (`ActivityNotFoundException`,
- * `SecurityException`) so a launcher can never crash on a home-switch attempt.
- * Constructed with an application [Context] (single instance in
- * [com.launchbox.LaunchBoxApp.services]); launched intents carry
- * `FLAG_ACTIVITY_NEW_TASK` because the context is not an Activity.
+ * Reverting: disable [HOME_ALIAS] so Launch Box is no longer a HOME
+ * candidate; the system falls back to Google TV. Then start Google TV.
+ * Do not open ACTION_HOME_SETTINGS — on this box that activity is a
+ * black screen.
  *
- * Phase 4 greps the `HomeSwitcher` log line (`tier N fired`) to see which
- * rung the device used.
+ * Constructed with an application [Context]; callers must pass the live
+ * [Activity] so the role request is not started from a non-foreground
+ * context.
  */
 class HomeSwitcherImpl(private val context: Context) : HomeSwitcher {
 
-    override fun setHomeToLaunchBox() = requestHome(LAUNCH_BOX_PACKAGE, gtv = false)
+    override fun setHomeToLaunchBox(activity: Activity) {
+        setHomeAliasEnabled(true)
+        if (isLaunchBoxHome()) {
+            Log.i(TAG, "already holds ROLE_HOME")
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                val roleManager = activity.getSystemService(RoleManager::class.java)
+                if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                    activity.startActivity(roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME))
+                    Log.i(TAG, "ROLE_HOME request started")
+                    return
+                }
+            } catch (e: ActivityNotFoundException) {
+                Log.w(TAG, "ROLE_HOME request UI missing", e)
+            } catch (e: SecurityException) {
+                Log.w(TAG, "ROLE_HOME request denied", e)
+            } catch (e: IllegalStateException) {
+                Log.w(TAG, "ROLE_HOME request needs a foreground activity", e)
+            }
+        }
+        Toast.makeText(activity, R.string.toast_home_role_unavailable, Toast.LENGTH_LONG).show()
+        Log.w(TAG, "ROLE_HOME unavailable")
+    }
 
-    override fun setHomeToGoogleTv() =
-        requestHome(resolveGoogleTvPackage().ifEmpty { GOOGLE_TV_PACKAGE }, gtv = true)
+    override fun setHomeToGoogleTv(activity: Activity) {
+        setHomeAliasEnabled(false)
+        val launched = launchGoogleTv(activity)
+        if (launched) {
+            Toast.makeText(activity, R.string.toast_home_reverted, Toast.LENGTH_SHORT).show()
+            Log.i(TAG, "HOME alias disabled; started Google TV")
+        } else {
+            Toast.makeText(activity, R.string.toast_gtv_missing, Toast.LENGTH_LONG).show()
+            Log.e(TAG, "HOME alias disabled but Google TV did not start")
+        }
+    }
 
-    /**
-     * Discover the attached box's actual Google TV / Android TV home launcher
-     * at runtime so the role request pre-selects the right app on whatever OEM
-     * build is present (Google TV → `com.google.android.apps.tv.launcherx`;
-     * older Android TV → `com.google.android.apps.tv`). Never throws; returns
-     * "" when no Google launcher is found so callers fall back to
-     * [GOOGLE_TV_PACKAGE].
-     */
+    override fun isLaunchBoxHome(): Boolean {
+        if (!isHomeAliasEnabled()) return false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            Log.w(TAG, "isLaunchBoxHome(): pre-API-29 — no RoleManager")
+            return false
+        }
+        return try {
+            val roleManager = context.getSystemService(RoleManager::class.java)
+            roleManager != null && roleManager.isRoleHeld(RoleManager.ROLE_HOME)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "isRoleHeld() denied", e)
+            false
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "ROLE_HOME not registered on this build", e)
+            false
+        }
+    }
+
+    private fun homeAlias(): ComponentName =
+        ComponentName(LAUNCH_BOX_PACKAGE, "$LAUNCH_BOX_PACKAGE.Home")
+
+    private fun isHomeAliasEnabled(): Boolean {
+        return try {
+            val state = context.packageManager.getComponentEnabledSetting(homeAlias())
+            state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+                state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+        } catch (e: Exception) {
+            Log.w(TAG, "getComponentEnabledSetting failed", e)
+            true
+        }
+    }
+
+    private fun setHomeAliasEnabled(enabled: Boolean) {
+        val state = if (enabled) {
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        } else {
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        }
+        try {
+            context.packageManager.setComponentEnabledSetting(
+                homeAlias(),
+                state,
+                PackageManager.DONT_KILL_APP
+            )
+            Log.i(TAG, "HOME alias enabled=$enabled")
+        } catch (e: Exception) {
+            Log.e(TAG, "failed to set HOME alias enabled=$enabled", e)
+        }
+    }
+
+    private fun launchGoogleTv(activity: Activity): Boolean {
+        val pkg = resolveGoogleTvPackage().ifEmpty { GOOGLE_TV_PACKAGE }
+        val home = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_HOME)
+            .setPackage(pkg)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (activity.packageManager.resolveActivity(home, 0) != null) {
+            return try {
+                activity.startActivity(home)
+                true
+            } catch (e: Exception) {
+                Log.w(TAG, "start Google TV HOME failed", e)
+                false
+            }
+        }
+        val leanback = activity.packageManager.getLeanbackLaunchIntentForPackage(pkg)
+            ?: activity.packageManager.getLaunchIntentForPackage(pkg)
+        if (leanback != null) {
+            leanback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            return try {
+                activity.startActivity(leanback)
+                true
+            } catch (e: Exception) {
+                Log.w(TAG, "start Google TV launch intent failed", e)
+                false
+            }
+        }
+        return false
+    }
+
     private fun resolveGoogleTvPackage(): String {
         return try {
             context.packageManager
@@ -79,91 +175,6 @@ class HomeSwitcherImpl(private val context: Context) : HomeSwitcher {
             Log.w(TAG, "resolveGoogleTvPackage(): detection failed", e)
             ""
         }
-    }
-
-    override fun isLaunchBoxHome(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            // Documented limitation: pre-API-29 builds have no RoleManager, so
-            // we cannot distinguish "Launch Box" from "Google TV" home. The UI
-            // surfaces this as "Unknown" rather than a false assertion.
-            Log.w(TAG, "isLaunchBoxHome(): pre-API-29 — no RoleManager, cannot verify home role")
-            return false
-        }
-        return try {
-            val roleManager = context.getSystemService(RoleManager::class.java)
-            roleManager != null &&
-                roleManager.isRoleHeld(RoleManager.ROLE_HOME) &&
-                context.packageManager
-                    .resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
-                    ?.resolvePackageName == LAUNCH_BOX_PACKAGE
-        } catch (e: SecurityException) {
-            Log.w(TAG, "isRoleHeld() denied", e)
-            false
-        } catch (e: IllegalArgumentException) {
-            Log.w(TAG, "ROLE_HOME not registered on this build", e)
-            false
-        }
-    }
-
-    private fun requestHome(pkg: String, gtv: Boolean) {
-        // ---- Tier 1: role request with our package pre-selected ----
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            try {
-                val roleManager = context.getSystemService(RoleManager::class.java)
-                if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
-                    val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
-                        .setPackage(pkg)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    context.startActivity(intent)
-                    Log.i(TAG, "tier 1 fired (roleManager) pkg=$pkg")
-                    return
-                }
-            } catch (e: ActivityNotFoundException) {
-                Log.w(TAG, "tier 1 failed: no role UI activity", e)
-            } catch (e: SecurityException) {
-                Log.w(TAG, "tier 1 failed: security", e)
-            } catch (e: IllegalStateException) {
-                Log.w(TAG, "tier 1 failed: not called from a foreground context", e)
-            }
-        }
-
-        // ---- Tier 2: default-apps settings screen ----
-        try {
-            val intent = Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
-            if (context.packageManager.queryIntentActivities(intent, 0).isNotEmpty()) {
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(intent)
-                toast(resolveStr(if (gtv) R.string.toast_home_pick_gtv else R.string.toast_home_pick))
-                Log.i(TAG, "tier 2 fired (manage-default-apps) pkg=$pkg")
-                return
-            }
-        } catch (e: ActivityNotFoundException) {
-            Log.w(TAG, "tier 2 failed: no default-apps settings", e)
-        } catch (e: SecurityException) {
-            Log.w(TAG, "tier 2 failed: security", e)
-        }
-
-        // ---- Tier 3: HOME chooser ----
-        try {
-            context.startActivity(
-                Intent(Intent.ACTION_MAIN)
-                    .addCategory(Intent.CATEGORY_HOME)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-            toast(resolveStr(if (gtv) R.string.toast_home_manual_gtv else R.string.toast_home_manual))
-            Log.i(TAG, "tier 3 fired (home-chooser) pkg=$pkg")
-        } catch (e: ActivityNotFoundException) {
-            Log.e(TAG, "tier 3 failed: device has no home UI at all", e)
-            toast(resolveStr(R.string.toast_open_failed))
-        } catch (e: SecurityException) {
-            Log.e(TAG, "tier 3 failed: security", e)
-        }
-    }
-
-    private fun resolveStr(resId: Int): String = context.getString(resId)
-
-    private fun toast(text: String) {
-        Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
     }
 
     private companion object {

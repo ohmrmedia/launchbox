@@ -2,19 +2,18 @@ package com.launchbox.tv.ui.launcher
 
 import android.content.Intent
 import android.content.SharedPreferences
+import android.speech.RecognizerIntent
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.Matrix
 import android.graphics.Outline
 import android.graphics.Paint
+import android.graphics.PixelFormat
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
-import android.graphics.SurfaceTexture
 import android.media.MediaPlayer
-import android.view.Surface
-import android.view.TextureView
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -53,6 +52,7 @@ import com.launchbox.tv.data.YouTubeCard
 import com.launchbox.tv.data.YouTubeRepository
 import com.launchbox.tv.ui.AllAppsMode
 import com.launchbox.tv.ui.BackgroundStore
+import com.launchbox.tv.ui.DisplayBoost
 import com.launchbox.tv.ui.HomeBackground
 import com.launchbox.tv.ui.HomeRows
 import com.launchbox.tv.ui.ThumbnailLoader
@@ -808,7 +808,7 @@ private fun roundedIcon(src: BitmapDrawable, radiusPx: Int, res: android.content
  * Phase-2 single-activity TV launcher (AppCompat, NO fragments).
  *
  * Wires the EXISTING [activity_launcher][R.layout.activity_launcher] view IDs:
- * splash → strip (Gemini / user menu / 24h clock) → home banner →
+ * splash → strip (Gemini / settings / 24h clock) → home banner →
  * leanback rows (Favorites ribbon + fixed Play Store & Settings tiles,
  * Continue cards, YouTube recently-uploaded ribbon, A→Z app grid) →
  * first-run onboarding modal.
@@ -847,13 +847,11 @@ class LauncherActivity : AppCompatActivity() {
     // Shared hand-rolled image loader for the YouTube ribbon (no Glide/Coil).
     private val thumbLoader = ThumbnailLoader()
 
-    private var userMenu: LinearLayout? = null
     private var splashRevealed = false
 
     private lateinit var bgImage: ImageView
-    private lateinit var bgVideo: TextureView
+    private lateinit var bgVideo: SurfaceView
     private var bgPlayer: MediaPlayer? = null
-    private var bgSurface: Surface? = null
     private var appliedBgKey: String? = null
 
     private val clockHandler = Handler(Looper.getMainLooper())
@@ -869,6 +867,7 @@ class LauncherActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DisplayBoost.apply(this)
         setContentView(R.layout.activity_launcher)
 
         splash = findViewById(R.id.splash)
@@ -879,16 +878,16 @@ class LauncherActivity : AppCompatActivity() {
         wireBackgroundSurface()
         wordmark = findViewById(R.id.strip_wordmark)
         clockText = findViewById(R.id.clock)
+        clockText.typeface = BrandFont.regular(this)
         homeBanner = findViewById(R.id.home_banner)
         modalOverlay = findViewById(R.id.modal_overlay)
         modalYes = findViewById(R.id.modal_yes)
         modalNo = findViewById(R.id.modal_no)
 
-        findViewById<View>(R.id.btn_gemini).setOnClickListener { services.intentResolver.openGemini() }
-        findViewById<View>(R.id.btn_user).setOnClickListener { toggleUserMenu() }
+        findViewById<View>(R.id.btn_gemini).setOnClickListener { startGoogleSpeechUi() }
         // top-strip gear: direct entry into Launch Box settings (in-app escape hatch)
         findViewById<View>(R.id.btn_settings).setOnClickListener { openSettings() }
-        findViewById<View>(R.id.banner_fix).setOnClickListener { services.homeSwitcher.setHomeToLaunchBox() }
+        findViewById<View>(R.id.banner_fix).setOnClickListener { confirmMakeHome() }
         wireModal()
 
         buildRows()
@@ -935,17 +934,39 @@ class LauncherActivity : AppCompatActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_DOWN) {
-            val menu = userMenu
-            if (menu != null) {
-                closeUserMenu()
-                return true
-            }
-        }
+        // Do not consume ASSIST / VOICE_ASSIST / SEARCH here — PhoneWindowManager
+        // and Katniss (the box VoiceInteractionService) own the remote mic.
         if (event.action == KeyEvent.ACTION_DOWN) {
             playNavTick(event.keyCode)
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /**
+     * Consume SEARCH so PhoneWindow does not call launchLegacyAssist.
+     * That path asks AtvRemote for a mic stream that only exists while the
+     * remote HTT button is held; starting it from a tap/click makes Katniss
+     * Ignore and hide instantly. The physical mic is AtvRemote BLE HTT.
+     */
+    override fun onSearchRequested(): Boolean = true
+
+    /**
+     * Gemini/mic tile: Google speech UI via startActivityForResult (Katniss
+     * VoiceAssistTrampoline and ChatActivity reject this package).
+     */
+    @Suppress("DEPRECATION")
+    private fun startGoogleSpeechUi() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+            )
+        try {
+            startActivityForResult(intent, REQ_SPEECH)
+        } catch (t: Throwable) {
+            Log.w("LauncherActivity", "speech UI failed", t)
+            services.intentResolver.openGemini()
+        }
     }
 
     /**
@@ -1513,102 +1534,56 @@ class LauncherActivity : AppCompatActivity() {
         ).start()
     }
 
-    /* ------------------------------ user menu ----------------------- */
-
-    private class MenuRow(val iconRes: Int, val textRes: Int, val action: () -> Unit)
-
-    private fun toggleUserMenu() {
-        val existing = userMenu
-        if (existing != null) {
-            closeUserMenu()
-            return
-        }
-        val panel = LinearLayout(this)
-        panel.orientation = LinearLayout.VERTICAL
-        panel.background = GradientDrawable().apply {
-            setColor(0xFF000000.toInt())
-            cornerRadius = dp(10f).toFloat()
-        }
-        panel.elevation = dp(10f).toFloat()
-
-        val entries = listOf(
-            MenuRow(R.drawable.icon_playstore, R.string.tile_play_store) { services.intentResolver.openPlayStore() },
-            // Gemini row: openGemini already degrades safely (Play Store fallback) when absent.
-            MenuRow(R.drawable.icon_gemini, R.string.strip_gemini) { services.intentResolver.openGemini() },
-            MenuRow(R.drawable.icon_gear, R.string.tile_settings) { openSettings() },
-            MenuRow(R.drawable.icon_person, R.string.menu_google_tv) { services.intentResolver.openGoogleTv() }
-        )
-        for (entry in entries) {
-            val row = TextView(this)
-            row.typeface = BrandFont.regular(this)
-            row.setText(entry.textRes)
-            row.setCompoundDrawablesWithIntrinsicBounds(entry.iconRes, 0, 0, 0)
-            row.compoundDrawablePadding = dim(R.dimen.card_pad_compact)
-            row.gravity = Gravity.CENTER_VERTICAL
-            row.setPadding(dim(R.dimen.card_pad), dim(R.dimen.card_pad_compact), dim(R.dimen.card_pad), dim(R.dimen.card_pad_compact))
-            row.isFocusable = true
-            row.isClickable = true
-            row.setTextColor(0xFFFFFFFF.toInt())
-            row.textSize = 18f
-            row.setOnClickListener { closeUserMenu(); entry.action() }
-            panel.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
-
-        panel.setOnFocusChangeListener { _, hasFocus -> if (!hasFocus) closeUserMenu() }
-        val params = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.END
-        )
-        params.setMargins(0, dim(R.dimen.strip_height) + dim(R.dimen.icon_label_gap), dim(R.dimen.tile_gutter), 0)
-        addContentView(panel, params)
-        userMenu = panel
-        panel.getChildAt(0)?.requestFocus()
-    }
-
-    private fun closeUserMenu() {
-        userMenu?.let { (it.parent as? ViewGroup)?.removeView(it) }
-        userMenu = null
-    }
-
     /* ------------------------------ modal / banner ------------------ */
 
     private fun wireModal() {
-        modalYes.setOnClickListener {
-            prefs.edit()
-                .putBoolean(KEY_ONBOARDING_SHOWN, true)
-                .putInt(KEY_HOME_CHOICE, 1)
-                .apply()
-            modalOverlay.visibility = View.INVISIBLE
-            services.homeSwitcher.setHomeToLaunchBox()
-            Toast.makeText(this, R.string.toast_home_request_sent, Toast.LENGTH_SHORT).show()
-            postHomeFocus()
-        }
+        modalYes.setOnClickListener { acceptLaunchBoxHome() }
         modalNo.setOnClickListener {
             modalOverlay.visibility = View.GONE
             prefs.edit().putBoolean(KEY_ONBOARDING_SHOWN, true).apply()
+            refreshBanner()
             postHomeFocus()
         }
     }
 
+    private fun confirmMakeHome() {
+        modalOverlay.visibility = View.VISIBLE
+        modalYes.requestFocus()
+    }
+
+    private fun acceptLaunchBoxHome() {
+        prefs.edit()
+            .putBoolean(KEY_ONBOARDING_SHOWN, true)
+            .putInt(KEY_HOME_CHOICE, 1)
+            .commit()
+        modalOverlay.visibility = View.GONE
+        refreshBanner()
+        services.homeSwitcher.setHomeToLaunchBox(this)
+        Toast.makeText(this, R.string.toast_home_request_sent, Toast.LENGTH_SHORT).show()
+        postHomeFocus()
+    }
+
     private fun wireBackgroundSurface() {
-        bgVideo.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-            override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
-                bgSurface?.release()
-                bgSurface = Surface(st)
-                bgPlayer?.setSurface(bgSurface)
+        bgVideo.holder.setFormat(PixelFormat.RGBX_8888)
+        bgVideo.holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) {
+                attachPlayerSurface()
             }
-            override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
-                fitVideo()
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {
+                attachPlayerSurface()
             }
-            override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
-                bgPlayer?.setSurface(null)
-                bgSurface?.release()
-                bgSurface = null
-                return true
+            override fun surfaceDestroyed(holder: SurfaceHolder) {
+                try { bgPlayer?.setDisplay(null) } catch (_: Exception) { }
             }
-            override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
-        }
+        })
+    }
+
+    private fun attachPlayerSurface() {
+        val player = bgPlayer ?: return
+        try {
+            player.setDisplay(bgVideo.holder)
+            player.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
+        } catch (_: Exception) { }
     }
 
     private fun applyHomeBackground() {
@@ -1626,35 +1601,42 @@ class LauncherActivity : AppCompatActivity() {
             bgVideo.visibility = View.GONE
             return
         }
-        val file = BackgroundStore.mediaFile(this, item)
-        if (!BackgroundStore.isCached(this, item)) {
-            bgImage.visibility = View.GONE
-            bgVideo.visibility = View.GONE
-            Thread(
-                {
-                    if (BackgroundStore.ensure(this, item)) {
-                        runOnUiThread {
-                            appliedBgKey = null
-                            applyHomeBackground()
-                        }
-                    }
-                },
-                "launchbox-bg-fetch"
-            ).start()
-            return
-        }
         when (item.kind) {
             HomeBackground.Kind.IMAGE -> {
                 bgVideo.visibility = View.GONE
-                val bmp = BitmapFactory.decodeFile(file.absolutePath)
-                if (bmp != null) {
-                    bgImage.setImageBitmap(bmp)
-                    bgImage.visibility = View.VISIBLE
-                } else {
-                    bgImage.visibility = View.GONE
-                }
+                Thread(
+                    {
+                        val bmp = DisplayBoost.decodeBackground(this, item)
+                        runOnUiThread {
+                            if (appliedBgKey != key) {
+                                if (bmp != null && !bmp.isRecycled) bmp.recycle()
+                                return@runOnUiThread
+                            }
+                            bgImage.setImageBitmap(bmp)
+                            bgImage.visibility = if (bmp != null) View.VISIBLE else View.GONE
+                        }
+                    },
+                    "launchbox-bg-decode"
+                ).start()
             }
             HomeBackground.Kind.VIDEO -> {
+                val file = BackgroundStore.mediaFile(this, item)
+                if (!BackgroundStore.isCached(this, item)) {
+                    bgImage.visibility = View.GONE
+                    bgVideo.visibility = View.GONE
+                    Thread(
+                        {
+                            if (BackgroundStore.ensure(this, item)) {
+                                runOnUiThread {
+                                    appliedBgKey = null
+                                    applyHomeBackground()
+                                }
+                            }
+                        },
+                        "launchbox-bg-fetch"
+                    ).start()
+                    return
+                }
                 bgImage.visibility = View.GONE
                 bgVideo.visibility = View.VISIBLE
                 startBackgroundVideo(file.absolutePath)
@@ -1668,37 +1650,20 @@ class LauncherActivity : AppCompatActivity() {
             player.setDataSource(path)
             player.isLooping = true
             player.setVolume(0f, 0f)
-            player.setOnVideoSizeChangedListener { _, _, _ -> fitVideo() }
             player.setOnPreparedListener { p ->
-                bgSurface?.let { p.setSurface(it) }
+                attachPlayerSurface()
                 p.start()
-                fitVideo()
             }
             player.setOnErrorListener { _, _, _ ->
                 bgVideo.visibility = View.GONE
                 true
             }
             bgPlayer = player
-            bgSurface?.let { player.setSurface(it) }
+            attachPlayerSurface()
             player.prepareAsync()
         } catch (_: Exception) {
             bgVideo.visibility = View.GONE
         }
-    }
-
-    private fun fitVideo() {
-        val player = bgPlayer ?: return
-        val vw = player.videoWidth
-        val vh = player.videoHeight
-        if (vw <= 0 || vh <= 0 || bgVideo.width <= 0 || bgVideo.height <= 0) return
-        val scale = maxOf(bgVideo.width.toFloat() / vw, bgVideo.height.toFloat() / vh)
-        val matrix = Matrix()
-        matrix.setScale(scale, scale)
-        matrix.postTranslate(
-            (bgVideo.width - vw * scale) / 2f,
-            (bgVideo.height - vh * scale) / 2f
-        )
-        bgVideo.setTransform(matrix)
     }
 
     private fun releaseBackgroundPlayer() {
@@ -1708,9 +1673,9 @@ class LauncherActivity : AppCompatActivity() {
     }
 
     private fun refreshBanner() {
-        val wantsHome = prefs.getInt(KEY_HOME_CHOICE, 0) == 1
-        val isHomeNow = services.homeSwitcher.isLaunchBoxHome()
-        homeBanner.visibility = if (wantsHome && !isHomeNow) View.VISIBLE else View.GONE
+        val chosen = prefs.getInt(KEY_HOME_CHOICE, 0) == 1
+        val onboarded = prefs.getBoolean(KEY_ONBOARDING_SHOWN, false)
+        homeBanner.visibility = if (!chosen && onboarded) View.VISIBLE else View.GONE
     }
 
     /* ------------------------------ misc ----------------------------- */
@@ -1747,5 +1712,6 @@ class LauncherActivity : AppCompatActivity() {
         const val CLOCK_INTERVAL_MS = 30_000L
         const val SPLASH_MS = 1_200L
         const val SPLASH_CAP_MS = 2_500L
+        const val REQ_SPEECH = 91
     }
 }

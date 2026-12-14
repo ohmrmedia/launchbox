@@ -1,13 +1,14 @@
 {
-  "version": 1,
+  "version": 2,
   "tag": "backgrounds-v1",
-  "catalogUrl": "https://raw.githubusercontent.com/ohmrmedia/launchbox/phase5-settings-ui/media/catalog.json",
+  "catalogUrl": "https://raw.githubusercontent.com/ohmrmedia/launchbox/main/media/catalog.json",
   "items": [
     {
       "id": "diva_26648174",
       "kind": "image",
       "label": "Diva",
       "thumb": "backgrounds/thumbs/image_diva_26648174.jpg",
+      "asset": "backgrounds/image/diva_26648174.jpg",
       "thumbUrl": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/image_diva_26648174.jpg",
       "url": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/diva_26648174.jpg"
     },
@@ -16,6 +17,7 @@
       "kind": "image",
       "label": "Diva 2",
       "thumb": "backgrounds/thumbs/image_diva_34014271.jpg",
+      "asset": "backgrounds/image/diva_34014271.jpg",
       "thumbUrl": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/image_diva_34014271.jpg",
       "url": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/diva_34014271.jpg"
     },
@@ -24,6 +26,7 @@
       "kind": "image",
       "label": "Panelo",
       "thumb": "backgrounds/thumbs/image_panelo.jpg",
+      "asset": "backgrounds/image/panelo.jpg",
       "thumbUrl": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/image_panelo.jpg",
       "url": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/panelo.jpg"
     },
@@ -32,6 +35,7 @@
       "kind": "image",
       "label": "Moryak",
       "thumb": "backgrounds/thumbs/image_moryak.jpg",
+      "asset": "backgrounds/image/moryak.jpg",
       "thumbUrl": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/image_moryak.jpg",
       "url": "https://github.com/ohmrmedia/launchbox/releases/download/backgrounds-v1/moryak.jpg"
     },

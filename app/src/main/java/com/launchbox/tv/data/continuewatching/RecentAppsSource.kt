@@ -109,7 +109,7 @@ internal class RecentAppsSource(private val context: Context) {
                 pkg != myPkg &&
                     pkg !in EXCLUDED_PACKAGES &&
                     s.lastForeground > 0 &&
-                    pm.getLaunchIntentForPackage(pkg) != null // only apps we can actually open
+                    isLaunchable(pm, pkg)
             }
             .sortedByDescending { (_, s) -> s.lastForeground }
             .mapNotNull { (pkg, s) ->
@@ -145,6 +145,14 @@ internal class RecentAppsSource(private val context: Context) {
         val dur = end - begin
         if (dur > s.duration) s.duration = dur
         if (end > s.endedAt) s.endedAt = end
+    }
+
+    /** TV-only apps have no phone LAUNCHER; phone sideloads have no leanback. */
+    private fun isLaunchable(pm: PackageManager, pkg: String): Boolean = try {
+        pm.getLeanbackLaunchIntentForPackage(pkg) != null ||
+            pm.getLaunchIntentForPackage(pkg) != null
+    } catch (_: Exception) {
+        false
     }
 
     private fun appLabel(pm: PackageManager, pkg: String): String? = try {

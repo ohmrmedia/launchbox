@@ -97,17 +97,18 @@ interface ContinueWatchingRepository {
 }
 
 /**
- * Switch the device's home (launcher) app via the platform ladder:
- * RoleManager request → default-apps settings → HOME intent chooser.
+ * Switch the device's home (launcher) app. Becoming home enables the HOME
+ * alias and requests ROLE_HOME. Reverting disables the alias so Google TV
+ * is home again, then starts Google TV.
  */
 interface HomeSwitcher {
-    /** Request Launch Box as the system home app (3-tier ladder, never throws). */
-    fun setHomeToLaunchBox()
+    /** Ask the system to make Launch Box the home app. Must run from an Activity. */
+    fun setHomeToLaunchBox(activity: Activity)
 
-    /** Request Google TV as the system home app (same ladder, Google TV package). */
-    fun setHomeToGoogleTv()
+    /** Drop our HOME alias and start Google TV. */
+    fun setHomeToGoogleTv(activity: Activity)
 
-    /** Whether Launch Box currently holds the HOME role (API 29+ only; false + logged warning below). */
+    /** Whether Launch Box currently holds ROLE_HOME (API 29+; false below that). */
     fun isLaunchBoxHome(): Boolean
 }
 
@@ -129,6 +130,12 @@ interface IntentResolver {
 
     /** Open Google Gemini; falls back to Play Store with a toast when not installed. */
     fun openGemini()
+
+    /**
+     * Mic / Assist key: Google TV voice (Katniss), then [openGemini].
+     * Default keeps stubs source-compatible.
+     */
+    fun openVoiceAssist() { openGemini() }
 
     /** Open the Play Store (market:// → web URL ladder). Returns true when launched. */
     fun openPlayStore(): Boolean
