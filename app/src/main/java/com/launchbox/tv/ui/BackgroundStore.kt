@@ -17,7 +17,7 @@ object BackgroundStore {
         File(context.filesDir, "backgrounds").apply { mkdirs() }
 
     fun mediaFile(context: Context, item: HomeBackground.Item): File =
-        File(dir(context), item.fileName)
+        File(dir(context), item.cacheFileName())
 
     fun isCached(context: Context, item: HomeBackground.Item): Boolean {
         val f = mediaFile(context, item)
@@ -51,13 +51,16 @@ object BackgroundStore {
         if (bundled != null) {
             return copyAsset(context, bundled, mediaFile(context, item))
         }
-        if (item.url.isBlank()) return false
-        return download(item.url, mediaFile(context, item), token(context))
+        val dest = mediaFile(context, item)
+        for (url in item.urlsBestFirst()) {
+            if (download(url, dest, token(context))) return true
+        }
+        return false
     }
 
     fun ensureThumb(context: Context, item: HomeBackground.Item): File? {
         if (item.thumbUrl.isBlank()) return null
-        val dest = File(dir(context), "thumb_${item.fileName.substringBeforeLast('.')}.jpg")
+        val dest = File(dir(context), "thumb_${item.kind.name.lowercase()}_${item.id}.jpg")
         if (dest.isFile && dest.length() > 0) return dest
         return if (download(item.thumbUrl, dest, token(context))) dest else null
     }

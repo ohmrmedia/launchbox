@@ -17,19 +17,20 @@ import com.launchbox.tv.data.home.GOOGLE_TV_PACKAGE
  * SecurityException (and any other Throwable) are caught, logged, and surfaced
  * with a short Toast — the launcher UI must never crash on a resolver miss.
  *
- * Assumptions (Phase 4 verifies on-device):
- *  - Gemini resolution FIRST targets the on-box Gemini: Google TV builds ship
- *    Gemini inside the system launcher [GOOGLE_TV_PACKAGE] (launcherx),
- *    opened via its https://tv.google.com/gemini/chat deep link / chat
- *    component — verified 2026-12-07 on JUSA2637002565. Only then does it
- *    try the standalone [GEMINI_CANDIDATES], then fall back to Play Store.
- *  - Google TV launcher package is [GOOGLE_TV_PACKAGE] (from data.home).
+ * Assumptions (on-device):
+ *  - The remote mic is AtvRemote BLE hold-to-talk. onSearchRequested must
+ *    return true without starting assist, or a SEARCH tap races Katniss
+ *    before the remote audio stream exists.
+ *  - Katniss VoiceAssistTrampoline and launcherx ChatActivity reject this
+ *    package as untrusted. The Gemini/mic tile uses RecognizerIntent.
  */
 class IntentResolverImpl(private val context: Context) : IntentResolver {
 
     /** Phase-3: presence check so the launcher can guard the Gemini menu item. */
     override fun isGeminiInstalled(): Boolean =
-        onBoxGeminiPresent() ||
+        resolves(geminiChatIntent()) ||
+            resolves(assistIntent()) ||
+            geminiComponentPresent() ||
             GEMINI_CANDIDATES.any { candidate ->
                 try {
                     context.packageManager.getLaunchIntentForPackage(candidate) != null
@@ -63,12 +64,10 @@ class IntentResolverImpl(private val context: Context) : IntentResolver {
     }
 
     override fun openGemini() {
-        // 1) On-box Gemini (the installed instance): Google TV/Android TV
-        //    builds carry Gemini inside the system launcher, not as an app.
-        if (openOnBoxGemini()) {
-            return
-        }
-        // 2) Standalone Gemini apps (other form factors / older installs).
+        // Do not call SearchManager.launchAssist here: without a held remote
+        // HTT stream Katniss logs "no audio stream available" and hides.
+        if (startGeminiDeepLink()) return
+        if (startGeminiChat()) return
         for (candidate in GEMINI_CANDIDATES) {
             try {
                 val launch = context.packageManager.getLaunchIntentForPackage(candidate)
@@ -84,33 +83,41 @@ class IntentResolverImpl(private val context: Context) : IntentResolver {
                 Log.w(TAG, "SecurityException for Gemini candidate $candidate", e)
             }
         }
-        // No candidate installed — contract: toast + Play Store fallback.
         toast(R.string.toast_gemini_missing)
         openPlayStore()
     }
 
-    private fun openOnBoxGemini(): Boolean {
-        // Ladder: official deep link (stable, filter-backed entry — the one
-        // verified on-device) → direct chat component (works even if the URL
-        // filter is ever gated). Either hit = success.
-        if (resolves(geminiTvDeepLinkIntent()) && startOnBoxIntent(geminiTvDeepLinkIntent())) {
-            return true
-        }
-        if (geminiComponentPresent() && startOnBoxIntent(geminiTvComponentIntent())) {
-            return true
-        }
-        Log.d(TAG, "No on-box Gemini available")
+    override fun openVoiceAssist() {
+        if (startGeminiDeepLink()) return
+        if (startGeminiChat()) return
+        toast(R.string.toast_gemini_missing)
+    }
+
+    private fun startGeminiChat(): Boolean {
+        if (resolves(geminiChatIntent()) && startOnBoxIntent(geminiChatIntent())) return true
+        val explicit = Intent(GEMINI_CHAT_ACTION)
+            .addCategory(Intent.CATEGORY_DEFAULT)
+            .setClassName(GOOGLE_TV_PACKAGE, GEMINI_CHAT_ACTIVITY)
+        if (geminiComponentPresent() && startOnBoxIntent(explicit)) return true
+        Log.d(TAG, "Gemini chat not available")
         return false
     }
 
-    private fun geminiTvDeepLinkIntent(): Intent =
-        Intent(Intent.ACTION_VIEW, Uri.parse(GEMINI_TV_DEEPLINK)).setPackage(GOOGLE_TV_PACKAGE)
+    private fun startGeminiDeepLink(): Boolean {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(GEMINI_TV_DEEPLINK))
+            .setPackage(GOOGLE_TV_PACKAGE)
+        if (resolves(intent) && startOnBoxIntent(intent)) return true
+        Log.d(TAG, "Gemini deep link not available")
+        return false
+    }
 
-    private fun geminiTvComponentIntent(): Intent =
-        Intent().setClassName(GOOGLE_TV_PACKAGE, GEMINI_CHAT_ACTIVITY)
+    private fun geminiChatIntent(): Intent =
+        Intent(GEMINI_CHAT_ACTION)
+            .addCategory(Intent.CATEGORY_DEFAULT)
+            .setPackage(GOOGLE_TV_PACKAGE)
 
-    private fun onBoxGeminiPresent(): Boolean =
-        resolves(geminiTvDeepLinkIntent()) || geminiComponentPresent()
+    private fun assistIntent(): Intent =
+        Intent(Intent.ACTION_ASSIST).addCategory(Intent.CATEGORY_DEFAULT)
 
     /** Chat component present in the launcher package (NameNotFoundException if absent). */
     private fun geminiComponentPresent(): Boolean = try {
@@ -132,7 +139,11 @@ class IntentResolverImpl(private val context: Context) : IntentResolver {
 
     /** Fully guarded startActivity for an on-box Gemini intent. */
     private fun startOnBoxIntent(intent: Intent): Boolean = try {
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        intent.addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
+        )
         context.startActivity(intent)
         true
     } catch (e: ActivityNotFoundException) {
@@ -177,7 +188,8 @@ class IntentResolverImpl(private val context: Context) : IntentResolver {
 
     override fun openGoogleTv() {
         try {
-            val intent = context.packageManager.getLaunchIntentForPackage(GOOGLE_TV_PACKAGE)
+            val intent = context.packageManager.getLeanbackLaunchIntentForPackage(GOOGLE_TV_PACKAGE)
+                ?: context.packageManager.getLaunchIntentForPackage(GOOGLE_TV_PACKAGE)
             if (intent != null) {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivity(intent)
@@ -235,11 +247,8 @@ class IntentResolverImpl(private val context: Context) : IntentResolver {
     companion object {
         private const val TAG = "IntentResolver"
 
-        /**
-         * On-box Gemini (Google TV builds): Gemini ships INSIDE the system
-         * launcher; these target that installed instance (verified 2026-12-07).
-         */
         private const val GEMINI_TV_DEEPLINK = "https://tv.google.com/gemini/chat"
+        private const val GEMINI_CHAT_ACTION = "android.apps.tv.launcherx.GEMINI_CHAT"
         private const val GEMINI_CHAT_ACTIVITY =
             "com.google.android.apps.tv.launcherx.gemini.chat.ChatActivity"
 

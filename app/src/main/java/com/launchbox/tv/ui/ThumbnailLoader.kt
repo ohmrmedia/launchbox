@@ -14,8 +14,7 @@ import java.util.concurrent.Executors
  * Phase-3 hand-rolled remote-image loader (no Glide/Picasso/Coil — project
  * policy), sized for TV:
  *
- *  - [LruCache] keyed by URL, byte-budget bounded (default 10 MB) — TV boxes
- *    run 2 GB RAM and leaky bitmaps were a Phase-2 crash class.
+ *  - [LruCache] keyed by URL, byte-budget bounded (24 MB on a 3 GB box).
  *  - Fixed 3-thread pool (ribbon rows load at most a dozen at once); in-flight
  *    URLs deduped so a rebinding adapter triggers ONE download per URL.
  *  - All work off-main; [ImageView] mutations guarded by a post to the thread
@@ -156,9 +155,9 @@ class ThumbnailLoader {
 
     private companion object {
         const val TAG = "ThumbnailLoader"
-        const val BUDGET_BYTES = 10 * 1024 * 1024
+        const val BUDGET_BYTES = 24 * 1024 * 1024
         const val WORKERS = 3
         const val TIMEOUT_MS = 8_000
-        const val MAX_EDGE = 512
+        const val MAX_EDGE = 1280
     }
 }

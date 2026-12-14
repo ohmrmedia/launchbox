@@ -152,6 +152,35 @@
                 android:textSize="@dimen/st_rail_text" />
         </LinearLayout>
 
+        <!-- Account -->
+        <LinearLayout
+            android:id="@+id/settings_rail_account"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/st_rail_row_h"
+            android:layout_marginBottom="@dimen/st_rail_row_gap"
+            android:background="@drawable/settings_option_selector"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="@dimen/card_pad"
+            android:paddingRight="@dimen/card_pad">
+
+            <ImageView
+                android:layout_width="@dimen/st_rail_icon"
+                android:layout_height="@dimen/st_rail_icon"
+                android:contentDescription="@null"
+                android:src="@drawable/rail_icon_account" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="@dimen/st_rail_icon_gap"
+                android:text="@string/settings_cat_account"
+                android:textColor="@color/lb_row_text"
+                android:textSize="@dimen/st_rail_text" />
+        </LinearLayout>
+
         <!-- About -->
         <LinearLayout
             android:id="@+id/settings_rail_about"
@@ -221,18 +250,6 @@
 
             <TextView
                 android:id="@+id/settings_row_home_status"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="@dimen/st_panel_title_gap"
-                android:clickable="false"
-                android:focusable="false"
-                android:paddingLeft="@dimen/card_pad"
-                android:paddingRight="@dimen/card_pad"
-                android:textColor="@color/lb_text_secondary"
-                android:textSize="@dimen/st_option_sub" />
-
-            <TextView
-                android:id="@+id/settings_row_boot_status"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="@dimen/st_panel_title_gap"
@@ -938,6 +955,135 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/settings_youtube_save"
+                    android:textColor="@color/lb_row_text"
+                    android:textSize="@dimen/st_option_text" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- ── Panel: Account ─────────────────────────────────────────────── -->
+        <LinearLayout
+            android:id="@+id/panel_account"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/st_panel_title_gap"
+                android:text="@string/settings_cat_account"
+                android:textColor="@color/lb_text_primary"
+                android:textSize="@dimen/st_panel_title"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/st_panel_title_gap"
+                android:clickable="false"
+                android:focusable="false"
+                android:paddingLeft="@dimen/card_pad"
+                android:paddingRight="@dimen/card_pad"
+                android:text="@string/settings_account_hint"
+                android:textColor="@color/lb_text_secondary"
+                android:textSize="@dimen/st_option_sub" />
+
+            <LinearLayout
+                android:id="@+id/settings_row_account_google"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/st_option_h"
+                android:layout_marginBottom="@dimen/st_option_gap"
+                android:background="@drawable/settings_option_selector"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingLeft="@dimen/card_pad"
+                android:paddingRight="@dimen/card_pad">
+
+                <ImageView
+                    android:layout_width="@dimen/st_option_icon"
+                    android:layout_height="@dimen/st_option_icon"
+                    android:contentDescription="@null"
+                    android:src="@drawable/rail_icon_account" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="@dimen/st_option_icon_gap"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_account_google"
+                        android:textColor="@color/lb_row_text"
+                        android:textSize="@dimen/st_option_text" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_account_google_sub"
+                        android:textColor="@color/lb_text_secondary"
+                        android:textSize="@dimen/st_option_sub" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/settings_row_account_play"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/st_option_h"
+                android:layout_marginBottom="@dimen/st_option_gap"
+                android:background="@drawable/settings_option_selector"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingLeft="@dimen/card_pad"
+                android:paddingRight="@dimen/card_pad">
+
+                <ImageView
+                    android:layout_width="@dimen/st_option_icon"
+                    android:layout_height="@dimen/st_option_icon"
+                    android:contentDescription="@null"
+                    android:src="@drawable/icon_playstore" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="@dimen/st_option_icon_gap"
+                    android:layout_weight="1"
+                    android:text="@string/settings_account_play_store"
+                    android:textColor="@color/lb_row_text"
+                    android:textSize="@dimen/st_option_text" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/settings_row_account_gtv"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/st_option_h"
+                android:background="@drawable/settings_option_selector"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingLeft="@dimen/card_pad"
+                android:paddingRight="@dimen/card_pad">
+
+                <ImageView
+                    android:layout_width="@dimen/st_option_icon"
+                    android:layout_height="@dimen/st_option_icon"
+                    android:contentDescription="@null"
+                    android:src="@drawable/rail_icon_tv" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="@dimen/st_option_icon_gap"
+                    android:layout_weight="1"
+                    android:text="@string/settings_account_google_tv"
                     android:textColor="@color/lb_row_text"
                     android:textSize="@dimen/st_option_text" />
             </LinearLayout>

@@ -7,7 +7,6 @@ import android.content.res.ColorStateList
 import android.content.SharedPreferences
 import android.graphics.BitmapFactory
 import android.graphics.drawable.BitmapDrawable
-import android.os.Build
 import android.os.Bundle
 import android.text.format.DateFormat
 import android.view.Gravity
@@ -19,6 +18,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.provider.Settings
 import androidx.appcompat.app.AppCompatActivity
 import com.launchbox.LaunchBoxApp
 import com.launchbox.tv.R
@@ -34,8 +34,8 @@ import com.launchbox.tv.ui.HomeRows
  * Settings screen — Phase 6 (Google TV two-pane + All Apps inspector).
  *
  * Layout contract (activity_settings.xml):
- *   left rail : 5 focusable category rows (settings_rail_*)
- *   right pane: 5 sections (panel_*), only one visible at a time.
+ *   left rail : 6 focusable category rows (settings_rail_*)
+ *   right pane: 6 sections (panel_*), only one visible at a time.
  *   All Apps  : nested app list | inspector (layout + row toggles + per-app).
  */
 class SettingsActivity : AppCompatActivity() {
@@ -48,7 +48,6 @@ class SettingsActivity : AppCompatActivity() {
     private val bgTiles = ArrayList<View>()
 
     private lateinit var statusHome: TextView
-    private lateinit var statusBoot: TextView
     private lateinit var statusClock: TextView
     private lateinit var statusYouTube: TextView
     private lateinit var rowModeMatrix: LinearLayout
@@ -73,7 +72,6 @@ class SettingsActivity : AppCompatActivity() {
         val services = app().services
 
         statusHome = findViewById(R.id.settings_row_home_status)
-        statusBoot = findViewById(R.id.settings_row_boot_status)
         statusClock = findViewById(R.id.settings_row_clock_status)
         statusYouTube = findViewById(R.id.settings_row_youtube)
         rowModeMatrix = findViewById(R.id.settings_row_mode_matrix)
@@ -92,6 +90,7 @@ class SettingsActivity : AppCompatActivity() {
             findViewById(R.id.settings_rail_apps),
             findViewById(R.id.settings_rail_clock),
             findViewById(R.id.settings_rail_youtube),
+            findViewById(R.id.settings_rail_account),
             findViewById(R.id.settings_rail_about)
         )
         panels = listOf(
@@ -99,20 +98,21 @@ class SettingsActivity : AppCompatActivity() {
             findViewById(R.id.panel_apps),
             findViewById(R.id.panel_clock),
             findViewById(R.id.panel_youtube),
+            findViewById(R.id.panel_account),
             findViewById(R.id.panel_about)
         )
 
         rail.forEachIndexed { i, row -> row.setOnClickListener { selectRail(i) } }
 
         findViewById<LinearLayout>(R.id.settings_row_make_home).setOnClickListener {
-            services.homeSwitcher.setHomeToLaunchBox(this)
-            prefs.edit().putInt(KEY_HOME_CHOICE, 1).apply()
+            prefs.edit().putInt(KEY_HOME_CHOICE, 1).commit()
             refreshHome()
+            services.homeSwitcher.setHomeToLaunchBox(this)
         }
         findViewById<LinearLayout>(R.id.settings_row_revert).setOnClickListener {
-            services.homeSwitcher.setHomeToGoogleTv(this)
-            prefs.edit().putInt(KEY_HOME_CHOICE, 0).apply()
+            prefs.edit().putInt(KEY_HOME_CHOICE, 0).commit()
             refreshHome()
+            services.homeSwitcher.setHomeToGoogleTv(this)
         }
         HomeBackground.load(this)
         populateBackgroundPicker()
@@ -144,6 +144,13 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<LinearLayout>(R.id.settings_row_system).setOnClickListener(openSystem)
 
         findViewById<LinearLayout>(R.id.settings_row_youtube_save).setOnClickListener { saveYouTube() }
+        findViewById<LinearLayout>(R.id.settings_row_account_google).setOnClickListener { openGoogleAccount() }
+        findViewById<LinearLayout>(R.id.settings_row_account_play).setOnClickListener {
+            services.intentResolver.openPlayStore()
+        }
+        findViewById<LinearLayout>(R.id.settings_row_account_gtv).setOnClickListener {
+            services.intentResolver.openGoogleTv()
+        }
         findViewById<LinearLayout>(R.id.settings_row_update).setOnClickListener { checkForUpdate() }
 
         val contentRows = listOf(
@@ -160,6 +167,9 @@ class SettingsActivity : AppCompatActivity() {
             findViewById<View>(R.id.settings_row_app_continue),
             findViewById<View>(R.id.settings_row_clock_system),
             findViewById<View>(R.id.settings_row_youtube_save),
+            findViewById<View>(R.id.settings_row_account_google),
+            findViewById<View>(R.id.settings_row_account_play),
+            findViewById<View>(R.id.settings_row_account_gtv),
             findViewById<View>(R.id.settings_row_update),
             findViewById<View>(R.id.settings_row_system),
             youtubeKey,
@@ -327,19 +337,12 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun refreshHome() {
-        val statusRes = when {
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ->
-                R.string.settings_home_value_unknown
-            app().services.homeSwitcher.isLaunchBoxHome() -> R.string.settings_home_value_lb
-            else -> R.string.settings_home_value_gtv
-        }
-        statusHome.text = getString(R.string.settings_home_current, getString(statusRes))
-        val boot = if (prefs.getInt(KEY_HOME_CHOICE, 0) == 1) {
+        val chosen = if (prefs.getInt(KEY_HOME_CHOICE, 0) == 1) {
             R.string.settings_home_value_lb
         } else {
             R.string.settings_home_value_gtv
         }
-        statusBoot.text = getString(R.string.settings_boot_status, getString(boot))
+        statusHome.text = getString(R.string.settings_home_current, getString(chosen))
     }
 
     private fun populateBackgroundPicker() {
@@ -579,12 +582,31 @@ class SettingsActivity : AppCompatActivity() {
         bgTiles.forEach { it.nextFocusLeftId = R.id.settings_rail_home }
         findViewById<View>(R.id.settings_row_clock_system).nextFocusLeftId = R.id.settings_rail_clock
         findViewById<View>(R.id.settings_youtube_key).nextFocusLeftId = R.id.settings_rail_youtube
+        findViewById<View>(R.id.settings_row_account_google).nextFocusLeftId = R.id.settings_rail_account
+        findViewById<View>(R.id.settings_row_account_play).nextFocusLeftId = R.id.settings_rail_account
+        findViewById<View>(R.id.settings_row_account_gtv).nextFocusLeftId = R.id.settings_rail_account
         findViewById<View>(R.id.settings_row_update).nextFocusLeftId = R.id.settings_rail_about
         findViewById<View>(R.id.settings_row_system).nextFocusLeftId = R.id.settings_rail_about
         rail[0].nextFocusRightId = R.id.settings_row_make_home
         rail[2].nextFocusRightId = R.id.settings_row_clock_system
         rail[3].nextFocusRightId = R.id.settings_youtube_key
-        rail[4].nextFocusRightId = R.id.settings_row_update
+        rail[4].nextFocusRightId = R.id.settings_row_account_google
+        rail[5].nextFocusRightId = R.id.settings_row_update
+    }
+
+    private fun openGoogleAccount() {
+        val candidates = listOf(
+            Intent(Settings.ACTION_SYNC_SETTINGS),
+            Intent(Settings.ACTION_ADD_ACCOUNT),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (i in candidates) {
+            if (packageManager.resolveActivity(i, 0) != null) {
+                startActivity(i)
+                return
+            }
+        }
+        Toast.makeText(this, R.string.toast_account_unavailable, Toast.LENGTH_SHORT).show()
     }
 
     private fun openSystemSettings() {
@@ -611,6 +633,8 @@ class SettingsActivity : AppCompatActivity() {
         }
         Toast.makeText(this, R.string.toast_system_settings_unavailable, Toast.LENGTH_SHORT).show()
     }
+
+    override fun onSearchRequested(): Boolean = true
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK) { finish(); return true }

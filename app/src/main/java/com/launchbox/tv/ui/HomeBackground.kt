@@ -7,9 +7,11 @@ import org.json.JSONObject
 /**
  * Home-screen background catalog.
  *
- * Thumbs and full images ship in the APK (`assets/backgrounds/thumbs` and
- * `assets/backgrounds/image`). Videos stay on GitHub Releases and are
- * downloaded on demand into `files/backgrounds/`.
+ * Thumbs (and still-image fallbacks) ship in the APK. Full video — and any
+ * optional 1080/2160 extras — stay on GitHub Releases and are downloaded
+ * on demand. Catalog fields `url720` / `url1080` / `url2160` (or a
+ * `sources` object) pick the highest quality without packing those files
+ * in the APK.
  */
 object HomeBackground {
 
@@ -30,14 +32,30 @@ object HomeBackground {
         val thumbPath: String,
         val thumbUrl: String,
         val url: String,
-        val assetPath: String
+        val assetPath: String,
+        /** height px → URL. Highest height wins; [url] is the last-resort fallback. */
+        val sources: Map<Int, String> = emptyMap()
     ) {
         val prefValue: String get() = "${kind.name.lowercase()}:$id"
-        val fileName: String
-            get() {
-                val ext = if (kind == Kind.VIDEO) "mp4" else "jpg"
-                return "${kind.name.lowercase()}_$id.$ext"
+        val fileName: String get() = cacheFileName()
+
+        fun bestQuality(): Int = sources.keys.maxOrNull() ?: 0
+
+        fun urlsBestFirst(): List<String> {
+            val out = ArrayList<String>()
+            for (u in sources.entries.sortedByDescending { it.key }.map { it.value }) {
+                if (u.isNotBlank() && u !in out) out.add(u)
             }
+            if (url.isNotBlank() && url !in out) out.add(url)
+            return out
+        }
+
+        fun cacheFileName(): String {
+            val ext = if (kind == Kind.VIDEO) "mp4" else "jpg"
+            val q = bestQuality()
+            return if (q > 0) "${kind.name.lowercase()}_${id}_$q.$ext"
+            else "${kind.name.lowercase()}_$id.$ext"
+        }
     }
 
     @Volatile var images: List<Item> = emptyList()
@@ -104,7 +122,8 @@ object HomeBackground {
                     thumbPath = o.optString("thumb", ""),
                     thumbUrl = o.optString("thumbUrl", ""),
                     url = o.getString("url"),
-                    assetPath = asset
+                    assetPath = asset,
+                    sources = parseSources(o)
                 )
                 if (kind == Kind.VIDEO) vid.add(item) else img.add(item)
             }
@@ -113,5 +132,25 @@ object HomeBackground {
         } catch (_: Exception) {
             // keep whatever was already loaded
         }
+    }
+
+    private fun parseSources(o: JSONObject): Map<Int, String> {
+        val out = LinkedHashMap<Int, String>()
+        fun put(height: Int, key: String) {
+            val u = o.optString(key, "")
+            if (u.isNotBlank()) out[height] = u
+        }
+        put(720, "url720")
+        put(1080, "url1080")
+        put(2160, "url2160")
+        val obj = o.optJSONObject("sources") ?: return out
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            val h = k.toIntOrNull() ?: continue
+            val u = obj.optString(k, "")
+            if (u.isNotBlank()) out[h] = u
+        }
+        return out
     }
 }

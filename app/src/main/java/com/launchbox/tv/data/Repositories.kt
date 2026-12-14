@@ -131,6 +131,12 @@ interface IntentResolver {
     /** Open Google Gemini; falls back to Play Store with a toast when not installed. */
     fun openGemini()
 
+    /**
+     * Mic / Assist key: Google TV voice (Katniss), then [openGemini].
+     * Default keeps stubs source-compatible.
+     */
+    fun openVoiceAssist() { openGemini() }
+
     /** Open the Play Store (market:// → web URL ladder). Returns true when launched. */
     fun openPlayStore(): Boolean
 

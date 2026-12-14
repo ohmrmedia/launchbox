@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -13,7 +14,9 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Process
+import android.util.DisplayMetrics
 import android.util.Log
+import com.launchbox.tv.R
 import com.launchbox.tv.data.AppEntry
 import com.launchbox.tv.data.AppsRepository
 import com.launchbox.tv.data.appsettings.AppSettingsRepositoryImpl
@@ -24,19 +27,17 @@ import com.launchbox.tv.data.appsettings.AppSettingsRepositoryImpl
  *
  * Contract notes:
  *  - Apps are discovered the way stock Android TV launchers discover them:
- *    `ACTION_MAIN` filtered by `CATEGORY_LAUNCHER` and by
- *    `CATEGORY_LEANBACK_LAUNCHER`, queried SEPARATELY and unioned. Querying
- *    both categories in ONE intent does NOT mean "declare either":
+ *    `ACTION_MAIN` filtered by `CATEGORY_LEANBACK_LAUNCHER` (TV) and by
+ *    `CATEGORY_LAUNCHER` (phone / sideload), queried SEPARATELY and unioned,
+ *    then any remaining user-installed MAIN activity. Querying both
+ *    categories in ONE intent does NOT mean "declare either":
  *    IntentFilter.category matching requires the target's filter to contain
  *    every category the intent declares, so a single two-category intent
- *    returns only the rare apps whose filter lists both — silently dropping
- *    the many TV apps that declare exactly one (phone-style LAUNCHER or
- *    leanback-only). One query per category is the union stock launchers
- *    effectively get.
- *  - Each [AppEntry] records the explicit activity found by the query
- *    ([AppEntry.launchTarget]); `launchSafe` still falls back to the OS's
- *    per-package launch intent, so both updated and LEANBACK-only apps
- *    launch.
+ *    returns only the rare apps whose filter lists both. Dual apps keep
+ *    the TV activity (leanback is queried first).
+ *  - Launch prefers the OS leanback intent, then the phone launch intent,
+ *    then an explicit MAIN with no extra category. Wrong-category explicit
+ *    intents start the activity then it finishes immediately.
  *  - Icons are normalized to [BitmapDrawable] (the UI casts
  *    [AppEntry.iconDrawableOrUrl] to BitmapDrawable).
  *  - [loadApps] sorts by label (case-insensitive) for a stable, glanceable
@@ -62,38 +63,50 @@ class AppsRepositoryImpl(private val context: Context) : AppsRepository {
         enumerateLaunchable(EXCLUDED_FROM_SETTINGS)
 
     /**
-     * Union of LAUNCHER + LEANBACK_LAUNCHER plus any installed application
-     * that still has a resolvable launch intent (sideload / TV-only).
+     * Union of LEANBACK_LAUNCHER (TV), LAUNCHER (phone / sideload), then any
+     * remaining user-installed package with a MAIN activity. First match
+     * wins per package so dual apps keep the TV activity.
      */
     private fun enumerateLaunchable(excluded: Set<String>): List<AppEntry> {
         val pm = context.packageManager
-        val resolved: List<ResolveInfo> = try {
-            val launcher = pm.queryIntentActivities(
-                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0
-            )
-            val leanback = pm.queryIntentActivities(
+        val leanback: List<ResolveInfo>
+        val launcher: List<ResolveInfo>
+        val mainOnly: List<ResolveInfo>
+        try {
+            leanback = pm.queryIntentActivities(
                 Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0
             )
-            launcher + leanback
+            launcher = pm.queryIntentActivities(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0
+            )
+            mainOnly = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN), 0)
         } catch (e: Exception) {
             Log.e(TAG, "queryIntentActivities failed; returning empty grid (UI stays up)", e)
-            emptyList()
+            return emptyList()
         }
         val entries = ArrayList<AppEntry>()
         val seen = LinkedHashSet<String>()
-        for (ri in resolved) {
+        for (ri in leanback + launcher) {
             val act = ri.activityInfo
             val pkg = act?.packageName ?: continue
             if (pkg in excluded) continue
             if (!seen.add(pkg)) continue
             launchableEntry(pm, pkg, act.name)?.let(entries::add)
         }
-        // Sideload / packages that only show up via getInstalledApplications.
+        // Sideloads that declare MAIN but neither launcher category.
+        for (ri in mainOnly) {
+            val act = ri.activityInfo ?: continue
+            val pkg = act.packageName ?: continue
+            if (pkg in excluded || !seen.add(pkg)) continue
+            if (isSystemApp(pm, pkg)) continue
+            launchableEntry(pm, pkg, act.name)?.let(entries::add)
+        }
         try {
             for (info in pm.getInstalledApplications(0)) {
                 val pkg = info.packageName ?: continue
                 if (pkg in excluded || !seen.add(pkg)) continue
-                launchableEntry(pm, pkg, null)?.let(entries::add)
+                if ((info.flags and ApplicationInfo.FLAG_SYSTEM) != 0) continue
+                launchableEntry(pm, pkg, firstMainActivity(pm, pkg))?.let(entries::add)
             }
         } catch (e: Exception) {
             Log.w(TAG, "getInstalledApplications failed; keeping intent-query set", e)
@@ -224,38 +237,56 @@ class AppsRepositoryImpl(private val context: Context) : AppsRepository {
     }
 
     /**
-     * Launch candidates in order of preference:
-     *  1. The stored explicit component (LEANBACK-only apps have no package
-     *     launch intent). BOTH launcher categories are tried: intent-category
-     *     matching requires the target's filter to declare the intent's
-     *     category, and we don't know which one the activity declared.
-     *  2. The OS's own per-package launch intent (the previous path; the
-     *     canonical choice for apps that got updated).
+     * Best of both worlds: TV first, then phone, then an explicit MAIN with
+     * no extra category. Never attach the wrong launcher category — sending
+     * LAUNCHER at a TV activity (or LEANBACK at a phone activity) starts it
+     * then it immediately finishes, and startActivity still reports success.
      */
     private fun candidateIntents(pkg: String, launchTarget: String?): List<Intent> {
+        val pm = context.packageManager
         val out = ArrayList<Intent>()
-        val component = launchTarget?.let { ComponentName.unflattenFromString(it) }
+        fun add(intent: Intent?) {
+            if (intent == null) return
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            out.add(intent)
+        }
+        try { add(pm.getLeanbackLaunchIntentForPackage(pkg)) } catch (_: Exception) { }
+        try { add(pm.getLaunchIntentForPackage(pkg)) } catch (_: Exception) { }
+        val component = resolveComponent(pkg, launchTarget)
         if (component != null) {
-            out.add(componentIntent(component, Intent.CATEGORY_LAUNCHER))
-            out.add(componentIntent(component, Intent.CATEGORY_LEANBACK_LAUNCHER))
+            out.add(componentIntent(component, null))
         }
-        try {
-            context.packageManager.getLaunchIntentForPackage(pkg)
-                ?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-                ?.let { out.add(it) }
-        } catch (e: Exception) {
-            // No per-package launch intent (LEANBACK-only app) — covered by
-            // the explicit component above.
-        }
-        return out
+        add(Intent(Intent.ACTION_MAIN).setPackage(pkg))
+        return out.distinctBy { "${it.component}|${it.categories}|${it.`package`}" }
     }
 
-    private fun componentIntent(component: ComponentName, category: String): Intent =
+    private fun resolveComponent(pkg: String, launchTarget: String?): ComponentName? {
+        if (launchTarget.isNullOrBlank()) return null
+        ComponentName.unflattenFromString(launchTarget)?.let { return it }
+        return ComponentName(pkg, launchTarget)
+    }
+
+    private fun componentIntent(component: ComponentName, category: String?): Intent =
         Intent(Intent.ACTION_MAIN).apply {
             setComponent(component)
-            addCategory(category)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (category != null) addCategory(category)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
         }
+
+    private fun firstMainActivity(pm: android.content.pm.PackageManager, pkg: String): String? = try {
+        pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).setPackage(pkg), 0)
+            .firstOrNull()
+            ?.activityInfo
+            ?.name
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun isSystemApp(pm: android.content.pm.PackageManager, pkg: String): Boolean = try {
+        (pm.getApplicationInfo(pkg, 0).flags and ApplicationInfo.FLAG_SYSTEM) != 0
+    } catch (_: Exception) {
+        true
+    }
 
     private fun launchableEntry(pm: android.content.pm.PackageManager, pkg: String, firstActivity: String?): AppEntry? {
         val info: ApplicationInfo = try {
@@ -271,9 +302,15 @@ class AppsRepositoryImpl(private val context: Context) : AppsRepository {
         // back to the first query match (LEANBACK-only apps have NO package
         // launch intent at all).
         val launchTarget: String? = try {
-            pm.getLaunchIntentForPackage(pkg)?.component?.flattenToString() ?: firstActivity
+            pm.getLeanbackLaunchIntentForPackage(pkg)?.component?.flattenToString()
+                ?: pm.getLaunchIntentForPackage(pkg)?.component?.flattenToString()
+                ?: firstActivity?.let { name ->
+                    if (name.contains('/')) name else ComponentName(pkg, name).flattenToString()
+                }
         } catch (e: Exception) {
-            firstActivity
+            firstActivity?.let { name ->
+                if (name.contains('/')) name else ComponentName(pkg, name).flattenToString()
+            }
         }
         if (launchTarget.isNullOrEmpty()) return null // no launchable activity at all
         val appName = try {
@@ -290,25 +327,39 @@ class AppsRepositoryImpl(private val context: Context) : AppsRepository {
         )
     }
 
-    /** Normalize whatever drawable type the system hands back into a BitmapDrawable. */
-    private fun toBitmapDrawable(pm: android.content.pm.PackageManager, info: ApplicationInfo): BitmapDrawable? {
+    /** Highest-density glyph the target APK ships, rasterized to the home-tile pixel size. */
+    private fun toBitmapDrawable(pm: PackageManager, info: ApplicationInfo): BitmapDrawable? {
         return try {
-            val raw: Drawable = pm.getApplicationIcon(info)
-            if (raw is BitmapDrawable) raw else {
-                val size = coalesce(raw.intrinsicWidth, 96)
-                val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-                val canvas = Canvas(bitmap)
-                raw.setBounds(0, 0, canvas.width, canvas.height)
-                raw.draw(canvas)
-                BitmapDrawable(context.resources, bitmap)
+            val raw = loadHiResIcon(pm, info)
+            val tile = context.resources.getDimensionPixelSize(R.dimen.tile_fav_icon)
+            val size = maxOf(tile, (context.resources.displayMetrics.density * 128f).toInt())
+                .coerceIn(192, 512)
+            if (raw is BitmapDrawable && raw.bitmap != null && !raw.bitmap.isRecycled && raw.bitmap.width >= size) {
+                return raw
             }
+            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            raw.setBounds(0, 0, canvas.width, canvas.height)
+            raw.draw(canvas)
+            BitmapDrawable(context.resources, bitmap)
         } catch (e: Exception) {
             Log.w(TAG, "Icon rasterization failed for ${info.packageName}", e)
             null
         }
     }
 
-    private fun coalesce(value: Int, fallback: Int): Int = if (value > 0) value else fallback
+    private fun loadHiResIcon(pm: PackageManager, info: ApplicationInfo): Drawable {
+        try {
+            val id = info.icon
+            if (id != 0) {
+                val appRes = pm.getResourcesForApplication(info)
+                val dpi = maxOf(context.resources.displayMetrics.densityDpi, DisplayMetrics.DENSITY_XXXHIGH)
+                val d = appRes.getDrawableForDensity(id, dpi, null)
+                if (d != null) return d
+            }
+        } catch (_: Exception) { }
+        return pm.getApplicationIcon(info)
+    }
 
     private companion object {
         const val TAG = "AppsRepository"

@@ -24,16 +24,16 @@
 
     <!-- onboarding -->
     <string name="onboarding_headline">Make Launch Box your home screen?</string>
-    <string name="onboarding_body">Launch Box opens at boot and when you press Home. Android asks once to confirm. You can switch back from Settings.</string>
+    <string name="onboarding_body">Launch Box opens when the box boots. Android may also ask once so the Home button can use it. You can switch back from Settings.</string>
     <string name="onboarding_yes">Use Launch Box</string>
     <string name="onboarding_no">Not now</string>
-    <string name="toast_home_request_sent">Confirm Launch Box as home on the next screen — Android requires it once.</string>
+    <string name="toast_home_request_sent">Launch Box will open at boot. Confirm the next screen if you want Home on the remote too.</string>
     <string name="toast_home_role_unavailable">This box cannot assign home automatically.</string>
     <string name="toast_home_pick">Pick Launch Box as Home in the system screen</string>
     <string name="toast_home_manual">Open Settings → Home app and pick Launch Box</string>
 
     <!-- banner -->
-    <string name="banner_not_home">Launch Box is not the current home screen</string>
+    <string name="banner_not_home">Launch Box is not set as home &amp; boot</string>
     <string name="banner_fix">Make it home</string>
 
     <!-- toasts -->
@@ -54,7 +54,7 @@
     <!-- settings screen -->
     <string name="settings_title">Launch Box Settings</string>
     <string name="settings_back">Back</string>
-    <string name="settings_home_current">Home screen — current: %1$s</string>
+    <string name="settings_home_current">Home &amp; boot: %1$s</string>
     <string name="settings_home_value_lb">Launch Box</string>
     <string name="settings_home_value_gtv">Google TV</string>
     <string name="settings_home_value_unknown">Unknown</string>
@@ -84,6 +84,13 @@
     <string name="settings_cat_apps">All Apps</string>
     <string name="settings_cat_clock">Clock &amp; time</string>
     <string name="settings_cat_youtube">YouTube</string>
+    <string name="settings_cat_account">Account</string>
+    <string name="settings_account_hint">Google account, Play Store, and Google TV</string>
+    <string name="settings_account_google">Google account</string>
+    <string name="settings_account_google_sub">Open system accounts</string>
+    <string name="settings_account_play_store">Play Store</string>
+    <string name="settings_account_google_tv">Google TV</string>
+    <string name="toast_account_unavailable">Couldn\'t open Google accounts on this device</string>
     <string name="settings_cat_about">About</string>
     <string name="settings_selected">Selected</string>
     <string name="settings_mode_matrix_sub">6 tiles per row</string>
