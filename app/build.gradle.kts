@@ -11,8 +11,8 @@ android {
         applicationId = "com.launchbox.tv"
         minSdk = 24
         targetSdk = 34
-        versionCode = 101
-        versionName = "1.0.1"
+        versionCode = 103
+        versionName = "1.0.3"
     }
 
     buildTypes {
