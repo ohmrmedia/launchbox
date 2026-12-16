@@ -874,8 +874,9 @@ class LauncherActivity : AppCompatActivity() {
         mainRoot = findViewById(R.id.main_column)
         bgImage = findViewById(R.id.home_bg_image)
         bgVideo = findViewById(R.id.home_bg_video)
-        HomeBackground.load(this)
-        wireBackgroundSurface()
+        // TEMP: yellow home for the in-app update test. No catalog / video.
+        // HomeBackground.load(this)
+        // wireBackgroundSurface()
         wordmark = findViewById(R.id.strip_wordmark)
         clockText = findViewById(R.id.clock)
         clockText.typeface = BrandFont.regular(this)
@@ -1588,60 +1589,16 @@ class LauncherActivity : AppCompatActivity() {
 
     private fun applyHomeBackground() {
         if (!::bgImage.isInitialized) return
-        val item = HomeBackground.selected(prefs)
-        val key = item?.prefValue ?: ""
-        if (key == appliedBgKey) {
-            try { if (item?.kind == HomeBackground.Kind.VIDEO) bgPlayer?.start() } catch (_: Exception) { }
-            return
-        }
-        appliedBgKey = key
+        // TEMPORARY: solid yellow home for the GitHub Releases update test.
+        // No stills, scenes, or movies. Revert after the check-for-updates trial.
         releaseBackgroundPlayer()
-        if (item == null) {
-            bgImage.visibility = View.GONE
-            bgVideo.visibility = View.GONE
-            return
-        }
-        when (item.kind) {
-            HomeBackground.Kind.IMAGE -> {
-                bgVideo.visibility = View.GONE
-                Thread(
-                    {
-                        val bmp = DisplayBoost.decodeBackground(this, item)
-                        runOnUiThread {
-                            if (appliedBgKey != key) {
-                                if (bmp != null && !bmp.isRecycled) bmp.recycle()
-                                return@runOnUiThread
-                            }
-                            bgImage.setImageBitmap(bmp)
-                            bgImage.visibility = if (bmp != null) View.VISIBLE else View.GONE
-                        }
-                    },
-                    "launchbox-bg-decode"
-                ).start()
-            }
-            HomeBackground.Kind.VIDEO -> {
-                val file = BackgroundStore.mediaFile(this, item)
-                if (!BackgroundStore.isCached(this, item)) {
-                    bgImage.visibility = View.GONE
-                    bgVideo.visibility = View.GONE
-                    Thread(
-                        {
-                            if (BackgroundStore.ensure(this, item)) {
-                                runOnUiThread {
-                                    appliedBgKey = null
-                                    applyHomeBackground()
-                                }
-                            }
-                        },
-                        "launchbox-bg-fetch"
-                    ).start()
-                    return
-                }
-                bgImage.visibility = View.GONE
-                bgVideo.visibility = View.VISIBLE
-                startBackgroundVideo(file.absolutePath)
-            }
-        }
+        bgImage.setImageDrawable(null)
+        bgImage.visibility = View.GONE
+        bgVideo.visibility = View.GONE
+        appliedBgKey = "temp-yellow"
+        val yellow = 0xFFFFFF00.toInt()
+        findViewById<View>(R.id.root).setBackgroundColor(yellow)
+        findViewById<View>(R.id.home_bg).setBackgroundColor(yellow)
     }
 
     private fun startBackgroundVideo(path: String) {
