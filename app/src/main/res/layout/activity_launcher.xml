@@ -5,7 +5,7 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/lb_bg">
+    android:background="#FFFFFF00">
 
     <!-- Bottom-most home layer: still image or looping video. Title bar,
          app rows, and overlays sit on top. -->
@@ -19,7 +19,8 @@
         <SurfaceView
             android:id="@+id/home_bg_video"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="match_parent"
+            android:visibility="gone" />
 
         <ImageView
             android:id="@+id/home_bg_image"
